@@ -110,8 +110,12 @@ int block_scenarios(ContentContext& context) {
     retro_unload_game(); direct_launch_lock_value = "Off"; buttons = 0;
     // A direct launch starts fresh, and menu preview frames never serve the real game.
     CHECK(retro_load_game(&context.game));
-    std::ifstream preferences_before_file(temp / "colortvgame-preferences", std::ios::binary);
-    const std::vector<unsigned char> preferences_before((std::istreambuf_iterator<char>(preferences_before_file)), {});
+    const auto read_preferences = [&]() {
+        std::ifstream file(temp / "colortvgame-preferences", std::ios::binary);
+        return std::vector<unsigned char>((std::istreambuf_iterator<char>(file)), {});
+    };
+    const auto preferences_before = read_preferences();
+    CHECK(!preferences_before.empty());
     for (int i = 0; i < 500; ++i) retro_run();
     press(RETRO_DEVICE_ID_JOYPAD_START);
     CHECK(score_at(60) == 0 && score_at(156) == 0 && digit_at(240) == 5);
@@ -142,8 +146,7 @@ int block_scenarios(ContentContext& context) {
     press(RETRO_DEVICE_ID_JOYPAD_START);
     CHECK(score_at(60) == 0 && score_at(156) > 0 && digit_at(240) == 5);
     retro_unload_game();
-    std::ifstream preferences_after_file(temp / "colortvgame-preferences", std::ios::binary);
-    const std::vector<unsigned char> preferences_after((std::istreambuf_iterator<char>(preferences_after_file)), {});
+    const auto preferences_after = read_preferences();
     CHECK(preferences_before == preferences_after);
     CHECK(retro_load_game(&context.game)); buttons = 0; retro_run(); press(RETRO_DEVICE_ID_JOYPAD_START);
     CHECK(score_at(60) == 0 && score_at(156) == 0 && digit_at(240) == 5);
@@ -186,7 +189,11 @@ int block_scenarios(ContentContext& context) {
     press(RETRO_DEVICE_ID_JOYPAD_A); press(RETRO_DEVICE_ID_JOYPAD_B);
     retro_reset(); buttons = 0; retro_run(); press(RETRO_DEVICE_ID_JOYPAD_START);
     press(RETRO_DEVICE_ID_JOYPAD_A); CHECK(digit_at(240) == 4);
-    retro_unload_game(); retro_deinit(); fs::remove_all(temp);
+    retro_unload_game(); retro_deinit();
+    std::error_code cleanup_error;
+    fs::remove_all(temp, cleanup_error);
+    if (cleanup_error) std::fprintf(stderr, "Block test cleanup failed: %s\n", cleanup_error.message().c_str());
+    CHECK(!cleanup_error);
     save_available = false;
     return 0;
 }

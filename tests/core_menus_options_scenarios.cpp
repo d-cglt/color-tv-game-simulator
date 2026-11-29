@@ -9,7 +9,7 @@ int menus_options_scenarios(ContentContext& context, const MenuSnapshot& snapsho
     auto& bytes = context.bytes;
     auto& game = context.game;
     // Display positions map to stable content IDs, independently of their numeric order.
-    const std::array<unsigned, 16> display_ids{{2, 3, 6, 7, 10, 11, 0, 1, 4, 5, 8, 9, 12, 13, 14, 15}};
+
     buttons = buttons2 = 0; axes = {{0, 0}}; keys.fill(false);
     CHECK(retro_load_game(nullptr)); retro_run();
     auto first_selector = frame;
@@ -23,15 +23,17 @@ int menus_options_scenarios(ContentContext& context, const MenuSnapshot& snapsho
     CHECK(same_menu(frame, first_selector) && shutdowns == 0);
     for (unsigned id = 0; id < display_ids.size(); ++id) {
         auto selected = frame;
-        const unsigned first = id > 2 ? std::min(id - 2, static_cast<unsigned>(display_ids.size() - 6)) : 0;
+        const unsigned display_count = static_cast<unsigned>(display_ids.size());
+        const unsigned first = id > 2 ? std::min(id - 2, display_count - 6) : 0;
         CHECK(at(selected, 55, 88 + (id - first) * 16) == 0x295166);
         CHECK((at(selected, 160, 77) == 0xffffff) == (first != 0));
-        CHECK((at(selected, 160, 191) == 0xffffff) == (first + 6 < display_ids.size()));
+        CHECK((at(selected, 160, 191) == 0xffffff) == (first + 6 < display_count));
         for (unsigned row = 0; row < 6; ++row) {
             bool ink = false;
             for (unsigned y = 91 + row * 16; y < 98 + row * 16; ++y)
                 for (unsigned x = 56; x < 264; ++x)
-                    ink |= at(selected, x, y) == (first + row == id ? 0x70e0ff : 0xffffff);
+                    ink |= at(selected, x, y) == (first + row == id ? 0x70e0ff :
+                                                  0xffffff);
             CHECK(ink);
         }
         retro_run(); CHECK(same_menu(frame, selected)); // The selector UI stays unchanged as the preview animates.

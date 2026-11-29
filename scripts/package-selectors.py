@@ -15,8 +15,8 @@ def build(generator, readme, output):
         subprocess.run([str(Path(generator).resolve()), str(tmp)], check=True)
         selectors = tmp / "Nintendo Color TV-Game"
         files = sorted(selectors.iterdir(), key=lambda path: path.name)
-        if len(files) != 16 or any(not p.is_file() or p.suffix != ".ctg" for p in files):
-            raise ValueError("generator did not produce exactly 16 selectors")
+        if len(files) != 17 or any(not p.is_file() or p.suffix != ".ctg" for p in files):
+            raise ValueError("generator did not produce exactly 17 selectors")
         archive = tmp / "selectors.zip"
         with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_STORED) as z:
             for name, data in [("README.md", Path(readme).read_bytes()),

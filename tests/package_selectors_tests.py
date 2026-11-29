@@ -22,12 +22,13 @@ class SelectorPackageTests(unittest.TestCase):
             subprocess.run([str(GENERATOR), str(staging)], check=True)
             generated = staging / "Nintendo Color TV-Game"
             expected = {p.name: p.read_bytes() for p in generated.iterdir()}
-            self.assertEqual(len(expected), 16)
-            self.assertEqual({b[4] for b in expected.values()}, set(range(16)))
+            self.assertEqual(len(expected), 17)
+            self.assertEqual({b[4] for b in expected.values()}, set(range(17)))
             for data in expected.values():
                 self.assertEqual(len(data), 5)
                 self.assertEqual(data[:4], b"CTG1")
             self.assertEqual(expected["Racing 112 (Color TV Game Racing 112).ctg"], b"CTG1\x0f")
+            self.assertEqual(expected["Block Kuzushi (Color TV Game Block Kuzushi).ctg"], b"CTG1\x10")
             outputs = [root / "first archive.zip", root / "second.zip"]
             for output, tz in zip(outputs, ("UTC", "Pacific/Honolulu")):
                 subprocess.run([sys.executable, str(PACKAGER), str(GENERATOR), str(README), str(output)],

@@ -13,8 +13,9 @@ inline TennisB make_rally_game(unsigned id) {
 }
 
 inline constexpr std::array<unsigned, ctg::slot_count> selector_order{{
-    2, 3, 6, 7, 10, 11, 0, 1, 4, 5, 8, 9, 12, 13, 14, 15
+    2, 3, 6, 7, 10, 11, 0, 1, 4, 5, 8, 9, 12, 13, 14, 15, 16
 }};
+inline constexpr unsigned selector_display_count = slot_count;
 struct Title { const char* name; const char* variant; };
 inline constexpr std::array<Title, ctg::slot_count> titles{{
     {"TENNIS VARIANT", "SINGLES"}, {"TENNIS VARIANT", "DOUBLES"},
@@ -24,19 +25,22 @@ inline constexpr std::array<Title, ctg::slot_count> titles{{
     {"VOLLEYBALL VARIANT", "SINGLES"}, {"VOLLEYBALL VARIANT", "DOUBLES"},
     {"VOLLEYBALL ORIGINAL", "SINGLES"}, {"VOLLEYBALL ORIGINAL", "DOUBLES"},
     {"PING PONG", "SINGLES"}, {"PING PONG", "DOUBLES"},
-    {"SHOOTING GAME", ""}, {"RACING 112", ""}
+    {"SHOOTING GAME", ""}, {"RACING 112", ""}, {"BLOCK KUZUSHI", ""}
 }};
 constexpr unsigned title_length(const char* s) {
     unsigned length = 0;
     while (*s++) ++length;
     return length;
 }
+constexpr const char* selector_suffix(unsigned id) { return id == 16 ? " (PROTO)" : ""; }
 constexpr bool titles_fit_selector() {
-    for (const auto& title : titles) {
-        const unsigned length = title_length(title.name) + title_length(title.variant) + (title.variant[0] ? 1 : 0);
+    for (unsigned id = 0; id < titles.size(); ++id) {
+        const auto& title = titles[id];
+        const unsigned length = title_length(title.name) + title_length(title.variant) + (title.variant[0] ? 1 : 0) + title_length(selector_suffix(id));
         if (length * 6 > 210) return false;
     }
     return true;
 }
 static_assert(titles_fit_selector(), "Game titles must fit the selector highlight");
+
 }

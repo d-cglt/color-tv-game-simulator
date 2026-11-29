@@ -21,9 +21,10 @@ const char* const generated_filenames[slot_count] = {
     "Volleyball Original - Singles (Color TV Game 6 + 15).ctg", "Volleyball Original - Doubles (Color TV Game 6 + 15).ctg",
     "Ping-Pong - Singles (Color TV Game 15).ctg", "Ping-Pong - Doubles (Color TV Game 15).ctg",
     "Shooting Game (Color TV Game 15).ctg",
-    "Racing 112 (Color TV Game Racing 112).ctg"
+    "Racing 112 (Color TV Game Racing 112).ctg",
+    "Block Kuzushi (Color TV Game Block Kuzushi).ctg"
 };
-static_assert(slot_count == 16, "Update generated filenames for new slots");
+static_assert(slot_count == 17, "Update generated filenames for new slots");
 
 GenerationResult generate_game_files(const char* system_directory) noexcept {
     GenerationResult result;

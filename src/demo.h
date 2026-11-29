@@ -1,5 +1,6 @@
 #pragma once
 #include "content.h"
+#include "block_kuzushi.h"
 #include "opponent.h"
 #include "racing.h"
 #include "shooting.h"
@@ -25,6 +26,7 @@ public:
     TennisB tennis;
     Shooting shooting;
     Racing racing;
+    BlockKuzushi block;
 
     unsigned current_id() const { return id_; }
     void reset() { id_ = slot_count; frame_ = 0; }

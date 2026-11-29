@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(ColorTVGameSimulator VERSION 0.2.1 LANGUAGES CXX)
+project(ColorTVGameSimulator VERSION 0.2.2 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -12,7 +12,7 @@ target_compile_definitions(colortvgame_libretro PRIVATE CORE_VERSION="${PROJECT_
 
 set_target_properties(colortvgame_libretro PROPERTIES PREFIX "" CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN YES)
 
-add_library(tennis_b STATIC src/tennis_b.cpp src/shooting.cpp src/opponent.cpp src/racing.cpp)
+add_library(tennis_b STATIC src/tennis_b.cpp src/shooting.cpp src/opponent.cpp src/racing.cpp src/block_kuzushi.cpp)
 target_include_directories(tennis_b PUBLIC src)
 set_target_properties(tennis_b PROPERTIES POSITION_INDEPENDENT_CODE ON)
 add_library(core_components STATIC src/audio.cpp src/controls.cpp src/demo.cpp src/graphics.cpp src/renderer.cpp)
@@ -61,6 +61,9 @@ if(BUILD_TESTING)
   add_executable(opponent_tests tests/opponent_tests.cpp)
   target_link_libraries(opponent_tests PRIVATE tennis_b)
   add_test(NAME opponent_tests COMMAND opponent_tests)
+  add_executable(block_kuzushi_tests tests/block_kuzushi_tests.cpp)
+  target_link_libraries(block_kuzushi_tests PRIVATE tennis_b)
+  add_test(NAME block_kuzushi_tests COMMAND block_kuzushi_tests)
   add_executable(racing_tests tests/racing_tests.cpp)
   target_link_libraries(racing_tests PRIVATE tennis_b)
   add_test(NAME racing_tests COMMAND racing_tests)
@@ -96,6 +99,7 @@ if(BUILD_TESTING)
   add_test(NAME generator_tests COMMAND generator_tests)
   add_executable(core_tests
     tests/core_tests.cpp
+    tests/core_block_scenarios.cpp
     tests/core_test_harness.cpp
     tests/core_boot_generator_scenarios.cpp
     tests/core_demo_preview_scenarios.cpp

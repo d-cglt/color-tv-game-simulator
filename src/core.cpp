@@ -49,7 +49,7 @@ bool ice_hockey = false;
 bool shooting_resolved_small = false, shooting_resolved_high_speed = false;
 std::mt19937 shooting_random{std::random_device{}()};
 bool selector = false, paused = false;
-bool test_grid = false, test_fixed_score = false, test_menu = false, test_car_collision = true;
+bool test_grid = false, test_fixed_score = false, test_menu = false, test_car_collision = true, test_infinite_lives = false;
 unsigned test_left_score = 0, test_right_score = 0, test_choice = 0;
 std::array<std::uint32_t, width * height> test_background{}, test_clean_frame{};
 unsigned selector_choice = 0, menu_choice = 1, pause_choice = 0, result_choice = 0;
@@ -85,6 +85,9 @@ ctg::RallyDifficulty rally_difficulty;
 std::array<unsigned, 14> opponent_modes{};
 ctg::Shooting shooting;
 ctg::Racing racing;
+ctg::BlockKuzushi block;
+unsigned block_balls_index = 0;
+unsigned block_balls() { return 3 + 2 * block_balls_index; }
 ctg::Demo demo;
 bool paddle_movement_rebound = false;
 bool anti_stalemate = true;
@@ -141,7 +144,7 @@ void start_shooting_match() {
     resolve_shooting_settings();
     shooting.reset();
 }
-bool result() { return detail && (content_id == 15 ? racing.state().finished : content_id == 14 ? shooting.state().finished : content_id < opponent_modes.size() && tennis.state().winner != -1); }
+bool result() { return detail && (content_id == 16 ? block.state().finished : content_id == 15 ? racing.state().finished : content_id == 14 ? shooting.state().finished : content_id < opponent_modes.size() && tennis.state().winner != -1); }
 void start_racing_match(bool from_preview = true) {
     const auto layout = from_preview ? demo.racing.state() : racing.state();
     racing.set_two_players(racing_mode == 2);
@@ -171,9 +174,10 @@ ctg::RenderState render_state() {
             original_features ? 15u : winning_score, original_features ? 15u : shot_limit, effective_target(), effective_direction(), effective_size(), effective_speed(), racing_mode,
             opponent_modes, tennis, demo.tennis, shooting, demo.shooting, racing, demo.racing,
             audio_engine.racing_player_visible(), {test_fixed_score, test_left_score, test_right_score},
-            rally_result_frames < 24, racing_speed, racing_more_cars, racing_wall_crash, racing_zigzag, racing_bad_road, direct_launch_locked, !original_features && ice_hockey, original_features};
+            rally_result_frames < 24, racing_speed, racing_more_cars, racing_wall_crash, racing_zigzag, racing_bad_road, direct_launch_locked, !original_features && ice_hockey, original_features, &block, &demo.block, block_balls()};
 }
 void select_game(unsigned id) {
+    if (id != content_id) block = ctg::BlockKuzushi{};
     content_id = id;
     opponent.reset(); rally_difficulty.reset();
     tennis = ctg::make_rally_game(id);
@@ -181,6 +185,7 @@ void select_game(unsigned id) {
     apply_options();
     shooting.reset();
     racing.reset();
+    block.prepare(block_balls());
     controls.reset_racing();
     audio_engine.clear_game_tone();
     if (environment) environment(RETRO_ENVIRONMENT_SET_INPUT_DESCRIPTORS, const_cast<retro_input_descriptor*>(controls.descriptors(content_id)));
@@ -236,6 +241,7 @@ PreferenceData preference_data() {
     data[33] = static_cast<unsigned char>(racing_zigzag);
     data[34] = static_cast<unsigned char>(racing_bad_road);
     data[35] = static_cast<unsigned char>(ice_hockey);
+    data[36] = static_cast<unsigned char>(block_balls_index);
     return data;
 }
 void read_preferences() noexcept {
@@ -249,6 +255,7 @@ void read_preferences() noexcept {
         shooting_direction = data[11];
         shooting_size = data[27]; shooting_speed = data[28]; racing_mode = data[29]; racing_speed = data[30];
         racing_more_cars = data[31]; racing_wall_crash = data[32]; racing_zigzag = data[33]; racing_bad_road = data[34]; ice_hockey = data[35];
+        block_balls_index = data[36];
         shooting_resolved_small = shooting_size == 1;
         shooting_resolved_high_speed = shooting_speed == 1;
         for (std::size_t i = 0; i < opponent_modes.size(); ++i) opponent_modes[i] = data[13 + i];
@@ -268,9 +275,10 @@ void retry_preferences() {
 
 using DiagnosticData = ctg::preferences::DiagnosticData;
 DiagnosticData diagnostic_data() {
-    return {{'C', 'T', 'G', 'D', 1, static_cast<unsigned char>(test_grid),
+    return {{'C', 'T', 'G', 'D', 2, static_cast<unsigned char>(test_grid),
              static_cast<unsigned char>(test_fixed_score), static_cast<unsigned char>(test_left_score),
-             static_cast<unsigned char>(test_right_score), static_cast<unsigned char>(test_car_collision)}};
+             static_cast<unsigned char>(test_right_score), static_cast<unsigned char>(test_car_collision),
+             static_cast<unsigned char>(test_infinite_lives)}};
 }
 void read_diagnostic() noexcept {
     if (diagnostic_dirty) return;
@@ -278,7 +286,7 @@ void read_diagnostic() noexcept {
         DiagnosticData data{};
         if (!ctg::preferences::read_diagnostic(save_path("colortvgame-diagnostics"), data)) return;
         test_grid = data[5]; test_fixed_score = data[6];
-        test_left_score = data[7]; test_right_score = data[8]; test_car_collision = data[9];
+        test_left_score = data[7]; test_right_score = data[8]; test_car_collision = data[9]; test_infinite_lives = data[10];
     } catch (...) {}
 }
 void save_diagnostic(bool notify = true) {
@@ -359,7 +367,7 @@ void retro_set_input_state(retro_input_state_t cb) { controls.set_input_state(cb
 void retro_init() {
     racing.set_random_seed(std::random_device{}());
     demo.racing.set_random_seed(std::random_device{}());
-    test_grid = test_fixed_score = test_menu = false;
+    test_grid = test_fixed_score = test_menu = test_infinite_lives = false;
     test_car_collision = true;
     test_left_score = test_right_score = test_choice = 0;
     preferences_dirty = false;
@@ -385,6 +393,7 @@ void retro_init() {
     racing_speed = 2;
     racing_more_cars = racing_wall_crash = racing_zigzag = racing_bad_road = false;
     ice_hockey = false;
+    block_balls_index = 0;
     shooting_resolved_small = shooting_resolved_high_speed = false;
     apply_options();
     controls.reset_repeat();
@@ -431,6 +440,7 @@ void retro_reset() {
     tennis.reset();
     shooting.reset();
     racing.reset();
+    block.reset(block_balls());
     audio_engine.clear_game_tone();
 }
 void retro_run() {
@@ -444,7 +454,7 @@ void retro_run() {
         tennis.set_ice_hockey(!original && ice_hockey);
         resolve_shooting_settings();
         apply_options();
-        if (loaded && detail && content_id != 15) {
+        if (loaded && detail && content_id < 15) {
             tennis.reset(); shooting.reset(); opponent.reset(); rally_difficulty.reset();
             paused = false; result_choice = 0;
             audio_engine.clear_game_tone();
@@ -516,8 +526,8 @@ void retro_run() {
         const unsigned left = 1u << RETRO_DEVICE_ID_JOYPAD_LEFT, right = 1u << RETRO_DEVICE_ID_JOYPAD_RIGHT;
         const unsigned confirm = 1u << RETRO_DEVICE_ID_JOYPAD_A, back = 1u << RETRO_DEVICE_ID_JOYPAD_B;
         if (pressed_test & back) test_menu = false;
-        else if (pressed_test & up) test_choice = (test_choice + 5) % 6;
-        else if (pressed_test & down) test_choice = (test_choice + 1) % 6;
+        else if (pressed_test & up) test_choice = (test_choice + 6) % 7;
+        else if (pressed_test & down) test_choice = (test_choice + 1) % 7;
         else if (pressed_test & (left | right | confirm)) {
             const auto before = diagnostic_data();
             const int delta = (pressed_test & right) ? 1 : (pressed_test & left) ? -1 : 0;
@@ -526,12 +536,13 @@ void retro_run() {
             else if (test_choice == 2 && delta) test_left_score = static_cast<unsigned>(std::clamp(static_cast<int>(test_left_score) + delta, 0, 30));
             else if (test_choice == 3 && delta) test_right_score = static_cast<unsigned>(std::clamp(static_cast<int>(test_right_score) + delta, 0, 30));
             else if (test_choice == 4) test_car_collision = !test_car_collision;
-            else if (test_choice == 5 && (pressed_test & confirm)) test_menu = false;
+            else if (test_choice == 5) test_infinite_lives = !test_infinite_lives;
+            else if (test_choice == 6 && (pressed_test & confirm)) test_menu = false;
             if (diagnostic_data() != before) save_diagnostic();
         }
         pixels = test_background;
-        if (test_menu) renderer.diagnostic_menu(test_grid, {test_fixed_score, test_left_score, test_right_score}, test_car_collision, test_choice);
-        if (test_grid) renderer.test_grid_overlay(content_id == 15);
+        if (test_menu) renderer.diagnostic_menu(test_grid, {test_fixed_score, test_left_score, test_right_score}, test_car_collision, test_infinite_lives, test_choice);
+        if (test_grid) renderer.test_grid_overlay(content_id == 15, content_id == 16);
         if (video) video(pixels.data(), width, height, width * sizeof(pixels[0]));
         std::array<std::int16_t, 1600> silence{};
         if (audio_batch) audio_batch(silence.data(), 800);
@@ -587,6 +598,7 @@ void retro_run() {
                 rally_difficulty.reset(); tennis.reset(); opponent.reset();
                 if (content_id == 14 && result_choice == 0) start_shooting_match(); else shooting.reset();
                 if (content_id == 15 && result_choice == 0) start_racing_match(); else racing.reset();
+                if (content_id == 16) block.reset(block_balls());
                 audio_engine.clear_game_tone(); result_choice = 0;
             }
         } else if (paused) {
@@ -600,12 +612,22 @@ void retro_run() {
                     rally_difficulty.reset(); tennis.reset(); opponent.reset();
                     if (content_id == 14 && pause_choice == 1) start_shooting_match(); else shooting.reset();
                     if (content_id == 15 && pause_choice == 1) start_racing_match(false); else racing.reset();
+                    if (content_id == 16) block.reset(block_balls());
                     audio_engine.clear_game_tone();
                 }
             }
         } else if (detail) {
             if (pressed & ((1u << RETRO_DEVICE_ID_JOYPAD_START) | (1u << 31))) { paused = true; pause_choice = 0; }
-            else if (content_id == 15) {
+            else if (content_id == 16) {
+                const auto before = block.state();
+                block.step(controls.block_direction(), pressed & ((1u << RETRO_DEVICE_ID_JOYPAD_A) | (1u << RETRO_DEVICE_ID_JOYPAD_Y)), test_infinite_lives);
+                unsigned events = 0;
+                if (block.state().score != before.score) events |= ctg::sound_paddle;
+                else if ((!before.serving && block.state().serving) || (!before.finished && block.state().finished)) events |= ctg::sound_point;
+                else if (!before.serving && (block.state().ball_vx != before.ball_vx || block.state().ball_vy != before.ball_vy)) events |= ctg::sound_wall;
+                if (block.state().finished) { events |= ctg::sound_win; result_choice = 0; }
+                if (events) audio_engine.trigger_game(events, false, block.state().ball_x);
+            } else if (content_id == 15) {
                 ctg::RacingInput steering = controls.racing_input(audio_engine.racing_recovering());
                 const bool both_gears = steering.select_high_speed && steering.select_low_speed;
                 steering.select_high_speed = !both_gears && steering.select_high_speed && (pressed & (1u << RETRO_DEVICE_ID_JOYPAD_R2));
@@ -685,7 +707,10 @@ void retro_run() {
             }
             else if (menu_choice >= 2 && (pressed & ((1u << RETRO_DEVICE_ID_JOYPAD_LEFT) | (1u << RETRO_DEVICE_ID_JOYPAD_RIGHT)))) {
                 const auto before = preference_data();
-                if (content_id == 15) {
+                if (content_id == 16) {
+                    const int delta = (pressed & (1u << RETRO_DEVICE_ID_JOYPAD_RIGHT)) ? 1 : -1;
+                    block_balls_index = (block_balls_index + 3 + delta) % 3;
+                } else if (content_id == 15) {
                     if (menu_choice == ctg::menu::racing_mode_row) {
                         const int delta = (pressed & (1u << RETRO_DEVICE_ID_JOYPAD_RIGHT)) ? 1 : -1;
                         racing_mode = (racing_mode + 3 + delta) % 3;
@@ -739,7 +764,7 @@ void retro_run() {
             }
             else if (pressed & confirm) {
                 if (menu_choice == 0) { selector = true; selector_choice = selector_position(content_id); select_game(content_id); }
-                else if (menu_choice == 1) { detail = true; opponent.reset(); rally_difficulty.reset(); if (content_id == 14) start_shooting_match(); else if (content_id == 15) start_racing_match(); else tennis.reset(); }
+                else if (menu_choice == 1) { detail = true; opponent.reset(); rally_difficulty.reset(); if (content_id == 14) start_shooting_match(); else if (content_id == 15) start_racing_match(); else if (content_id == 16) block.prepare(block_balls()); else tennis.reset(); }
             }
         }
         const bool preview = selector || !detail;
@@ -748,7 +773,8 @@ void retro_run() {
         else audio_engine.clear_demo();
         const auto view = render_state();
         if (detail && !paused && !result()) {
-            if (content_id == 15) renderer.render_racing(racing, true, view.racing_player_visible, view.scores);
+            if (content_id == 16) renderer.render_block(block);
+            else if (content_id == 15) renderer.render_racing(racing, true, view.racing_player_visible, view.scores);
             else if (content_id == 14) renderer.render_shooting(shooting, true, view.scores);
             else if (playable()) renderer.render_tennis(tennis, true, view.scores);
             else renderer.render(view);
@@ -776,7 +802,7 @@ void retro_run() {
             if (show_outline) renderer.monochrome_selection_outline(view);
         }
         test_clean_frame = pixels;
-        if (test_grid) renderer.test_grid_overlay(content_id == 15);
+        if (test_grid) renderer.test_grid_overlay(content_id == 15, content_id == 16);
         if (video) video(pixels.data(), width, height, width * sizeof(pixels[0]));
         retro_variable stereo_option{"colortvgame_stereo", nullptr};
         const bool stereo = !original_features && environment && environment(RETRO_ENVIRONMENT_GET_VARIABLE, &stereo_option) &&
@@ -800,9 +826,9 @@ bool retro_load_game(const retro_game_info* game) {
     controls.reset_repeat();
     test_menu = false;
     direct_launch_id.reset(); direct_launch_locked = false;
-    loaded = detail = selector = paused = false; menu_choice = 1; pause_choice = 0; content_id = previous = 0; audio_engine.clear_game_tone(); tennis.reset(); shooting.reset(); racing.reset();
+    loaded = detail = selector = paused = false; menu_choice = 1; pause_choice = 0; content_id = previous = 0; audio_engine.clear_game_tone(); tennis.reset(); shooting.reset(); racing.reset(); block = ctg::BlockKuzushi{};
     auto id = game ? ctg::parse_content(game->data, game->size) : std::optional<std::uint8_t>{0};
-    if (!id) { message("Invalid CTG1 content: expected five bytes and ID 0-15"); return false; }
+    if (!id) { message("Invalid CTG1 content: expected five bytes and ID 0-16"); return false; }
     retro_pixel_format format = RETRO_PIXEL_FORMAT_XRGB8888;
     if (!environment || !environment(RETRO_ENVIRONMENT_SET_PIXEL_FORMAT, &format)) { message("XRGB8888 video is required"); return false; }
     if (preferences_dirty) retry_preferences();

@@ -138,7 +138,25 @@ int analog_movement_tests() {
     CHECK(shooting.state().target_y == automatic.state().target_y);
     return 0;
 }
+int block_controls_tests() {
+    ctg::Controls controls;
+    controls.set_input_state(input);
+    values.clear();
+    CHECK(controls.block_direction() == 0);
+    axis(0, RETRO_DEVICE_ID_ANALOG_X, 8192); CHECK(controls.block_direction() == 0);
+    axis(0, RETRO_DEVICE_ID_ANALOG_X, -8193); CHECK(controls.block_direction() == -1);
+    pad(0, RETRO_DEVICE_ID_JOYPAD_RIGHT); CHECK(controls.block_direction() == 1);
+    key(RETROK_LEFT); CHECK(controls.block_direction() == -1);
+    values.clear(); controls.set_enabled(0, false);
+    pad(0, RETRO_DEVICE_ID_JOYPAD_RIGHT); CHECK(controls.block_direction() == 0);
+    key(RETROK_RIGHT); CHECK(controls.block_direction() == 1);
+    values.clear(); key(RETROK_SPACE);
+    CHECK(controls.read_buttons({true, false, false, false, 16}) & (1u << RETRO_DEVICE_ID_JOYPAD_Y));
+    values.clear();
+    return 0;
+}
 int main() {
+    CHECK(block_controls_tests() == 0);
     CHECK(descriptor_tests() == 0);
     CHECK(analog_movement_tests() == 0);
     values.clear();

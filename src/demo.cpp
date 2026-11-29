@@ -51,6 +51,7 @@ unsigned Demo::step(unsigned id, bool rebound, bool anti, const DemoOptions& opt
         racing.set_bad_road(options.racing_bad_road);
         racing.reset_preview();
         shooting = ctg::Shooting{};
+        block.reset();
         shooting_random_.seed(1);
         for (auto& ai : opponents_) ai.reset();
         reset_paddle_smoothing();
@@ -91,7 +92,12 @@ unsigned Demo::step(unsigned id, bool rebound, bool anti, const DemoOptions& opt
     }
     options_ = options;
     unsigned events = 0;
-    if (id == 15) {
+    if (id == 16) {
+        if (block.state().finished) block.reset();
+        const auto& s = block.state();
+        const int delta = s.ball_x + block_ball_width / 2 - (s.paddle_x + block_paddle_width / 2);
+        block.step((delta > 2) - (delta < -2), s.serving);
+    } else if (id == 15) {
         racing.step_preview();
     } else if (id == 14) {
         const auto& state = shooting.state();

@@ -23,6 +23,7 @@ public:
     bool any_input(bool preview_menu, unsigned buttons) const;
     int paddle_direction(unsigned port) const;
     int shooting_direction(unsigned port) const;
+    int block_direction() const;
     // Raw active stick deflection; zero inside the deadzone or when disconnected.
     int paddle_axis(unsigned port, bool shooting = false) const;
     // Port 0 also supports keyboard steering and gear selection; port 1 is steering only.

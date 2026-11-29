@@ -14,9 +14,10 @@ namespace ctg::preferences {
 // Versions before 3 retain Shooting shot speed from the rally speed setting.
 // Extensible version 9 entry 34 adds Racing BAD ROAD, default off.
 // Extensible version 9 entry 35 adds ICE HOCKEY, default off.
-using Data = std::array<unsigned char, 36>;
-// CTGD, version 1, grid, fixed score, left score, right score, car collision.
-using DiagnosticData = std::array<unsigned char, 10>;
+// Extensible version 9 entry 36 adds Block Kuzushi ball count index (3, 5, 7).
+using Data = std::array<unsigned char, 37>;
+// CTGD, version 2, grid, fixed score, left score, right score, car collision, infinite lives.
+using DiagnosticData = std::array<unsigned char, 11>;
 
 // Invalid or unavailable records leave the caller's current settings intact.
 // Opaque unknown or invalid v9 entries. Keep this alongside Data across all saves.

@@ -37,6 +37,14 @@ Move P1's shooter with Up/Down or the left stick and fire with A or Y. Direct ke
 
 Random settings resolve at match start or restart and after successful hits, not after misses. The frontend's Shooting fire sound and Vibration core options are optional.
 
+## Block Kuzushi
+
+This single-player Game 1-style prototype has a six-row, 14-column brick bank. Move the paddle left or right using the D-pad or left stick; direct keyboard Left/Right also works when delivered by the frontend. Press A or Y to serve; direct keyboard Space or X also serves. Bricks in the bottom two rows score 2 points each, the middle two 4, and the top two 8. After the first bank is cleared, the next successful paddle return restores it; each bank is worth 392 points. After the second clear (maximum 784), the bank stays empty and play continues until the last ball is lost. This last behavior is provisional: the original manual does not specify what happens after the second clear. After a miss, the next ball is hidden until served; it launches from the top at the loss position's horizontal coordinate, not from the paddle. Moving the paddle does not steer the serve. Choose **BALLS** 3 (default), 5 or 7 in the launch menu. Pause, restart and exit use the normal menus.
+
+The top counters show the current score on the left, the previous score in the middle, and balls available to serve on the right. A successful serve reduces the ball count; the final ball can still be in play when the count shows 0. The game ends when that ball is lost. Restarting from the pause or result menu, returning to the launch menu from either, or using the frontend's core reset moves the current score to the previous score and resets the current score and ball count. Each reset replaces the previous score, even with a lower score. Scores are kept only for the current Block session, not saved to disk or treated as high scores; loading new content or changing games clears them.
+
+The dimensions follow user measurements and the bank follows footage analysis. Initial layout, colors, movement, collisions and sounds are provisional independent approximations, not verified historical behavior. The row values and first rebuild follow the manual; post-second-clear behavior is unverified. No other Block Kuzushi modes, safety row or paddle resizing are implemented.
+
 ## Racing 112
 
 Steer with Left/Right or the left stick's horizontal axis; direct keyboard Left/Right or A/D also works if delivered by the frontend. Avoid traffic and complete road sections without a collision to earn points during the 64-second active race. A collision slows the car and forfeits that section's point. In two-player mode scores are independent, but a crash in either lane slows both cars.

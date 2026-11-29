@@ -65,7 +65,7 @@ int main() {
     CHECK(output == sentinel);
     CHECK(write(path, golden, rng));
     const Bytes v9_bytes = get(path);
-    CHECK(v9_bytes.size() == 160 && v9_bytes[4] == 9);
+    CHECK(v9_bytes.size() == 165 && v9_bytes[4] == 9);
     CHECK(read(path, output));
     CHECK(output == golden);
     // Unknown IDs and arbitrary binary payloads survive a read-modify-write.
@@ -196,6 +196,14 @@ int main() {
     CHECK(put(path, {'C','T','G','P',9, 34,0,1,0,2}));
     CHECK(read(path, output) && output[34] == 0);
 
+    for (unsigned value = 0; value < 256; ++value) {
+        CHECK(put(path, {'C','T','G','P',9, 36,0,1,0,static_cast<unsigned char>(value)}));
+        CHECK(read(path, output));
+        CHECK(output[36] == (value <= 2 ? value : 0));
+        CHECK(unknown.empty() == (value <= 2));
+    }
+    unknown.clear();
+
     // Exhaust every field independently: this includes both boundaries and holes
     // in the score fields, without relying on write() to validate the fixture.
     for (std::size_t field = 0; field < golden_bytes.size(); ++field) {
@@ -238,7 +246,7 @@ int main() {
     CHECK(!write(path, arbitrary, rng));
 
     const auto diagnostic = base / "diagnostic";
-    const pref::DiagnosticData diag{{'C', 'T', 'G', 'D', 1, 1, 0, 0, 30, 1}};
+    const pref::DiagnosticData diag{{'C', 'T', 'G', 'D', 2, 1, 0, 0, 30, 1, 1}};
     pref::DiagnosticData diag_sentinel; diag_sentinel.fill(0xa5);
     auto diag_output = diag_sentinel;
     CHECK(!pref::read_diagnostic({}, diag_output));
@@ -257,6 +265,11 @@ int main() {
             CHECK(diag_output == (valid ? expected : diag_sentinel));
         }
     }
+    CHECK(put(diagnostic, {'C','T','G','D',1,1,0,0,30,1}));
+    auto legacy_diag = diag; legacy_diag[10] = 0;
+    CHECK(pref::read_diagnostic(diagnostic, diag_output) && diag_output == legacy_diag);
+    CHECK(put(diagnostic, {'C','T','G','D',1,1,0,0,30,1,0}));
+    CHECK(!pref::read_diagnostic(diagnostic, diag_output));
     for (std::size_t size = 0; size < diag.size(); ++size) {
         CHECK(put(diagnostic, Bytes(diag.begin(), diag.begin() + size)));
         diag_output = diag_sentinel;
@@ -267,7 +280,7 @@ int main() {
 
     const auto last = base / "last-game";
     constexpr unsigned fallback = 1234;
-    static_assert(ctg::slot_count == 16);
+    static_assert(ctg::slot_count == 17);
     CHECK(pref::read_last_game({}, fallback) == fallback);
     CHECK(pref::read_last_game(last, fallback) == fallback);
     CHECK(pref::read_last_game(base, fallback) == fallback);

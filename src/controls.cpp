@@ -63,7 +63,7 @@ unsigned Controls::read_buttons(const ControlsContext& c) const {
     if (input_(0, RETRO_DEVICE_KEYBOARD, 0, RETROK_p)) buttons |= 1u << 31;
     if (input_(0, RETRO_DEVICE_KEYBOARD, 0, RETROK_RETURN)) buttons |= 1u << RETRO_DEVICE_ID_JOYPAD_A;
     if (input_(0, RETRO_DEVICE_KEYBOARD, 0, RETROK_ESCAPE)) buttons |= 1u << RETRO_DEVICE_ID_JOYPAD_B;
-    if (c.content_id == 14 && (input_(0, RETRO_DEVICE_KEYBOARD, 0, RETROK_x) || input_(0, RETRO_DEVICE_KEYBOARD, 0, RETROK_SPACE))) buttons |= 1u << RETRO_DEVICE_ID_JOYPAD_Y;
+    if ((c.content_id == 14 || c.content_id == 16) && (input_(0, RETRO_DEVICE_KEYBOARD, 0, RETROK_x) || input_(0, RETRO_DEVICE_KEYBOARD, 0, RETROK_SPACE))) buttons |= 1u << RETRO_DEVICE_ID_JOYPAD_Y;
     return buttons;
 }
 bool Controls::any_input(bool preview_menu, unsigned buttons) const {
@@ -105,6 +105,17 @@ int Controls::shooting_direction(unsigned port) const {
         if (keyboard) direction = keyboard;
     }
     return direction;
+}
+int Controls::block_direction() const {
+    if (!input_) return 0;
+    const int keyboard = (input_(0, RETRO_DEVICE_KEYBOARD, 0, RETROK_RIGHT) != 0) -
+                         (input_(0, RETRO_DEVICE_KEYBOARD, 0, RETROK_LEFT) != 0);
+    if (keyboard || !enabled(0)) return keyboard;
+    const bool right = input_(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_RIGHT) != 0;
+    const bool left = input_(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_LEFT) != 0;
+    if (left || right) return int(right) - int(left);
+    const int axis = input_(0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_X);
+    return (axis > threshold) - (axis < -threshold);
 }
 RacingInput Controls::racing_input(bool recovering, unsigned port) {
     RacingInput steering{};

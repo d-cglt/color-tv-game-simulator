@@ -8,14 +8,15 @@
 
 namespace ctg {
 using namespace menu;
-void Renderer::test_grid_overlay(bool racing) {
-    const int columns = racing ? racing_road_columns : 41;
-    const auto grid_x = [racing](int col) { return racing ? racing_x(col) : rally_x(col); };
-    // Leave the last pixel of each cell untinted in either grid.
-    const int tint_width = racing ? racing_cell_width - 1 : 5;
-    const int rows = racing ? racing_road_rows : 50;
-    const int tint_height = racing ? racing_cell_height - 1 : 3;
-    const auto grid_y = [racing](int row) { return racing ? row * racing_cell_height : rally_y(row); };
+void Renderer::test_grid_overlay(bool racing, bool block) {
+    constexpr int block_grid_cell = block_cell;
+    const int columns = block ? block_field_width / block_grid_cell : racing ? racing_road_columns : 41;
+    const auto grid_x = [racing, block](int col) { return block ? block_field_left + col * block_grid_cell : racing ? racing_x(col) : rally_x(col); };
+    // Leave the last pixel of each cell untinted.
+    const int tint_width = block ? block_grid_cell - 1 : racing ? racing_cell_width - 1 : 5;
+    const int rows = block ? (block_field_height - block_field_top) / block_grid_cell : racing ? racing_road_rows : 50;
+    const int tint_height = block ? block_grid_cell - 1 : racing ? racing_cell_height - 1 : 3;
+    const auto grid_y = [racing, block](int row) { return block ? block_field_top + row * block_grid_cell : racing ? row * racing_cell_height : rally_y(row); };
     for (int row = 0; row < rows; ++row)
         for (int col = 0; col < columns; ++col)
             for (int dy = 0; dy < tint_height; ++dy)
@@ -43,14 +44,28 @@ void Renderer::test_grid_overlay(bool racing) {
                 p = (p & 0xfefefeu) >> 1;
             }
     };
+    if (block) {
+        // Three-digit coordinates are sampled so labels remain separate and outside the terrain.
+        const auto label = [&](int x, int y, int value) {
+            backdrop(x, y, 11, 5);
+            digit(x, y, value / 100);
+            digit(x + 4, y, value / 10 % 10);
+            digit(x + 8, y, value % 10);
+        };
+        for (int col = 0; col < columns && grid_x(col) + 11 <= block_field_left + block_field_width; col += 6)
+            label(grid_x(col), block_field_top - 6, col);
+        for (int row = 0; row < rows; row += 4)
+            label(block_field_left - 12, grid_y(row), row);
+        return;
+    }
     const int column_label_y = racing ? 0 : 8;
     for (int col = 0; col < columns; ++col) {
-        backdrop(grid_x(col), column_label_y, racing ? 4 : 5, 11);
-        const int digit_x = grid_x(col) + (racing ? 0 : 1);
+        backdrop(grid_x(col), column_label_y, racing || block ? 4 : 5, 11);
+        const int digit_x = grid_x(col) + (racing || block ? 0 : 1);
         digit(digit_x, column_label_y, col / 10);
         digit(digit_x, column_label_y + 6, col % 10);
     }
-    const int row_label_x = racing ? racing_road_x - 8 : 29;
+    const int row_label_x = block ? block_field_left - 8 : racing ? racing_road_x - 8 : 29;
     for (int row = 0; row < rows; row += 2) {
         backdrop(row_label_x, grid_y(row), 7, 5);
         digit(row_label_x, grid_y(row), row / 10);
@@ -253,10 +268,42 @@ void Renderer::render_racing(const ctg::Racing& game, bool show_score, bool play
         car_shape(s.player2, 0x98ff8d, false);
     if (show_score || scores.enabled) render_racing_score(s, scores);
 }
+void Renderer::render_block(const BlockKuzushi& game, bool show_score) {
+    const auto& s = game.state();
+    constexpr std::uint32_t block_ink = 0xbdaaaa;
+    rect(0, 0, width, height, block_ink);
+    rect(block_field_left, block_field_top, block_field_width, block_field_height - block_field_top, 0x000000);
+    const std::uint32_t colors[] = {0xef6157, 0xef6157, 0xe9bc55, 0xe9bc55, 0x8bd36d, 0x8bd36d};
+    for (int row = 0; row < block_rows; ++row)
+        for (int col = 0; col < block_columns; ++col)
+            if (s.bricks[row * block_columns + col])
+                rect(block_bank_left + col * block_brick_pitch, block_bank_top + row * block_row_pitch,
+                     block_brick_width, block_brick_height, colors[row]);
+    if (show_score) {
+        const auto digit = [this, block_ink](int x, unsigned value) {
+            for (int row = 0; row < 8; ++row)
+                for (int col = 0; col < 4; ++col)
+                    if (score_digits[value][row] & (8u >> col))
+                        rect(x + col * block_cell, block_field_top + (1 + row) * block_cell, block_cell, block_cell, block_ink);
+        };
+        const auto number = [&](int x, unsigned value) {
+            value %= 1000;
+            digit(x, value / 100);
+            digit(x + 8 * block_cell, value / 10 % 10);
+            digit(x + 16 * block_cell, value % 10);
+        };
+        number(block_field_left + 14 * block_cell, s.score);
+        number(block_field_left + 62 * block_cell, s.previous_score);
+        digit(block_field_left + 104 * block_cell, s.balls_remaining % 10);
+    }
+    rect(s.paddle_x, block_paddle_y, block_paddle_width, block_paddle_height, block_ink);
+    if (!s.serving) rect(s.ball_x, s.ball_y, block_ball_width, block_ball_height, block_ink);
+}
+
 constexpr unsigned selector_rows = 6;
 unsigned selector_first(unsigned selector_choice) {
     return std::min(selector_choice > 2 ? selector_choice - 2 : 0,
-                    static_cast<unsigned>(ctg::slot_count - selector_rows));
+                    static_cast<unsigned>(ctg::selector_display_count - selector_rows));
 }
 void Renderer::monochrome_selection_outline(const RenderState& state) {
     int x, y, w, h;
@@ -283,7 +330,8 @@ void Renderer::monochrome_selection_outline(const RenderState& state) {
 #endif
 void Renderer::render(const RenderState& state) {
     const bool preview = state.selector || !state.detail;
-    if (state.content_id == 15) {
+    if (state.content_id == 16 && state.block && state.demo_block) render_block(preview ? *state.demo_block : *state.block, !preview);
+    else if (state.content_id == 15) {
         const bool background = preview || state.finished;
         render_racing(background ? state.demo_racing : state.racing, !background, state.racing_player_visible, state.scores);
         if (state.finished) render_racing_score(state.racing.state(), state.scores);
@@ -304,17 +352,19 @@ void Renderer::render(const RenderState& state) {
         const unsigned first = selector_first(state.selector_choice);
         if (first) arrow(77, true);
         for (unsigned i = 0; i < selector_rows; ++i) {
-            unsigned id = selector_order[first + i];
+            const unsigned position = first + i;
+
+            unsigned id = selector_order[position];
             char label[64];
-            std::snprintf(label, sizeof label, "%s%s%s", titles[id].name,
-                          titles[id].variant[0] ? " " : "", titles[id].variant);
-            if (first + i == state.selector_choice) rect(55, 88 + i * 16, 210, 13, 0x295166);
-            centered_text(91 + i * 16, label, first + i == state.selector_choice ? 0x70e0ff : 0xffffff);
+            std::snprintf(label, sizeof label, "%s%s%s%s", titles[id].name,
+                          titles[id].variant[0] ? " " : "", titles[id].variant, selector_suffix(id));
+            if (position == state.selector_choice) rect(55, 88 + i * 16, 210, 13, 0x295166);
+            centered_text(91 + i * 16, label, position == state.selector_choice ? 0x70e0ff : 0xffffff);
         }
-        if (first + selector_rows < ctg::slot_count) arrow(187, false);
+        if (first + selector_rows < ctg::selector_display_count) arrow(187, false);
     } else if (state.paused || state.finished) {
         const bool finished = state.finished;
-        centered_text(70, finished ? (state.content_id >= 14 ? "GAME OVER" : state.tennis.state().winner == 0 ? "PLAYER 1 WINS" : "PLAYER 2 WINS") : "PAUSED", 0xffffff);
+        centered_text(70, finished ? (state.content_id == 16 && state.block && state.block->state().cleared ? "LEVEL CLEARED" : state.content_id >= 14 ? "GAME OVER" : state.tennis.state().winner == 0 ? "PLAYER 1 WINS" : "PLAYER 2 WINS") : "PAUSED", 0xffffff);
         if (finished && state.content_id == 14) {
             centered_text(83, "SHOTS                HITS", 0xffffff);
         }
@@ -351,6 +401,12 @@ void Renderer::render(const RenderState& state) {
                     text(163, y + 3, value, ink);
                     horizontal_arrow(236, y + 6, false, ink);
                 };
+                if (state.content_id == 16) {
+                    char balls[4];
+                    std::snprintf(balls, sizeof balls, "%u", state.block_balls);
+                    option_row("BALLS", balls, color);
+                    continue;
+                }
                 if (state.content_id == 15) {
                     const char* speeds[] = {"LOW", "MEDIUM", "HIGH"};
                     if (i == racing_car_path_row) {
@@ -404,17 +460,18 @@ void Renderer::render(const RenderState& state) {
 
     }
 }
-void Renderer::diagnostic_menu(bool grid, ScoreOverride scores, bool car_collision, unsigned choice) {
-    rect(50, 54, 220, 150, 0x101820);
+void Renderer::diagnostic_menu(bool grid, ScoreOverride scores, bool car_collision, bool infinite_lives, unsigned choice) {
+    rect(50, 54, 220, 160, 0x101820);
     centered_text(64, "TEST MENU", 0xffffff);
-    char labels[6][40];
+    char labels[7][40];
     std::snprintf(labels[0], sizeof labels[0], "GRID: %s", grid ? "ON" : "OFF");
     std::snprintf(labels[1], sizeof labels[1], "FIXED SCORE: %s", scores.enabled ? "ON" : "OFF");
     std::snprintf(labels[2], sizeof labels[2], "LEFT SCORE: %u", scores.left);
     std::snprintf(labels[3], sizeof labels[3], "RIGHT SCORE: %u", scores.right);
     std::snprintf(labels[4], sizeof labels[4], "CAR COLLISION: %s", car_collision ? "ON" : "OFF");
-    std::snprintf(labels[5], sizeof labels[5], "EXIT");
-    for (unsigned i = 0; i < 6; ++i) {
+    std::snprintf(labels[5], sizeof labels[5], "INFINITE LIVES: %s", infinite_lives ? "ON" : "OFF");
+    std::snprintf(labels[6], sizeof labels[6], "EXIT");
+    for (unsigned i = 0; i < 7; ++i) {
         if (i == choice) rect(59, 82 + i * 18, 202, 14, 0x295166);
         centered_text(85 + i * 18, labels[i], i == choice ? 0x70e0ff : 0xffffff);
     }

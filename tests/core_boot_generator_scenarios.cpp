@@ -38,19 +38,19 @@ int boot_generator_scenarios(ContentContext& context) {
     CHECK(system_queries == 0);
     set_generate_value("Ready"); retro_run();
     set_generate_value("Generate"); retro_run();
-    CHECK(system_queries == 1 && last_message.find("16 created, 0 existing, 0 failed") != std::string::npos);
+    CHECK(system_queries == 1 && last_message.find("17 created, 0 existing, 0 failed") != std::string::npos);
     CHECK(fs::exists(temp / "Nintendo Color TV-Game" / "Tennis Variant - Singles (Color TV Game 15).ctg"));
         CHECK(fs::exists(temp / "Nintendo Color TV-Game" / "Racing 112 (Color TV Game Racing 112).ctg"));
     CHECK(set_variable_calls == 1 && last_set_key == "colortvgame_generate_files" && last_set_value == "Ready" && generate_value == "Ready");
     for (int i = 0; i < 30; ++i) retro_run();
     CHECK(system_queries == 1 && set_variable_calls == 1);
     set_generate_value("Generate"); retro_run();
-    CHECK(system_queries == 2 && last_message.find("0 created, 16 existing, 0 failed") != std::string::npos);
+    CHECK(system_queries == 2 && last_message.find("0 created, 17 existing, 0 failed") != std::string::npos);
     CHECK(set_variable_calls == 2 && generate_value == "Ready");
     retro_run();
     system_available = false;
     set_generate_value("Generate"); retro_run();
-    CHECK(system_queries == 3 && last_message.find("16 failed") != std::string::npos && last_message.find("system directory unavailable") != std::string::npos);
+    CHECK(system_queries == 3 && last_message.find("17 failed") != std::string::npos && last_message.find("system directory unavailable") != std::string::npos);
     CHECK(set_variable_calls == 3 && last_set_value == "Ready" && generate_value == "Ready");
     system_available = true;
 
@@ -64,13 +64,13 @@ int boot_generator_scenarios(ContentContext& context) {
     set_generate_value("Ready"); retro_run();
     set_generate_value("Generate"); retro_run();
     CHECK(system_queries == 5 && set_variable_calls == 5 && last_set_key == "colortvgame_generate_files" && last_set_value == "Ready");
-    CHECK(last_message.find("0 created, 16 existing, 0 failed") != std::string::npos);
+    CHECK(last_message.find("0 created, 17 existing, 0 failed") != std::string::npos);
     set_variable_supported = true; set_generate_value("Ready");
     retro_run();
     // Frontends without update notifications must still detect option changes.
     variable_update_supported = false;
     set_generate_value("Generate"); retro_run();
-    CHECK(system_queries == 6 && last_message.find("0 created, 16 existing, 0 failed") != std::string::npos);
+    CHECK(system_queries == 6 && last_message.find("0 created, 17 existing, 0 failed") != std::string::npos);
     for (int i = 0; i < 30; ++i) retro_run();
     CHECK(system_queries == 6);
     variable_update_supported = true;
@@ -78,7 +78,7 @@ int boot_generator_scenarios(ContentContext& context) {
     // Some frontends return a changed value without setting the update flag.
     generate_value = "Generate"; variable_updated = false;
     retro_run();
-    CHECK(system_queries == 7 && last_message.find("0 created, 16 existing, 0 failed") != std::string::npos);
+    CHECK(system_queries == 7 && last_message.find("0 created, 17 existing, 0 failed") != std::string::npos);
     for (int i = 0; i < 30; ++i) retro_run();
     CHECK(system_queries == 7);
     retro_unload_game(); retro_deinit(); fs::remove_all(temp);
@@ -89,7 +89,7 @@ int boot_generator_scenarios(ContentContext& context) {
     for (unsigned id = 0; id < 256; ++id) {
         bytes[4] = static_cast<unsigned char>(id);
         auto parsed = ctg::parse_content(bytes.data(), 5);
-        CHECK(bool(parsed) == (id < 16));
+        CHECK(bool(parsed) == (id < ctg::slot_count));
         if (parsed) CHECK(*parsed == id);
     }
     bytes[4] = 0;
@@ -107,7 +107,7 @@ int boot_generator_scenarios(ContentContext& context) {
     CHECK(support && retro_api_version() == RETRO_API_VERSION);
     retro_system_info info{}; retro_get_system_info(&info);
     CHECK(info.library_name && std::strcmp(info.library_name, "Color TV-Game Simulator") == 0);
-    CHECK(info.library_version && std::strcmp(info.library_version, "0.2.1") == 0);
+    CHECK(info.library_version && std::strcmp(info.library_version, "0.2.2") == 0);
     CHECK(std::strlen(info.library_name) == 23);
     CHECK(!info.need_fullpath && std::strcmp(info.valid_extensions, "ctg") == 0);
     retro_system_av_info av{}; retro_get_system_av_info(&av);

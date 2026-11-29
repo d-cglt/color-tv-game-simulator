@@ -60,7 +60,7 @@ void keyboard(unsigned k) { key = k; run(); key = 0; run(); }
 void open() { run(); run(chord); }
 bool menu() { return frame.size() == 320 * 240 && frame[55 * 320 + 50] == 0x101820; }
 unsigned selection() {
-    for (unsigned i = 0; i < 6; ++i) if (frame[(82 + i * 18) * 320 + 60] == 0x295166) return i;
+    for (unsigned i = 0; i < 7; ++i) if (frame[(82 + i * 18) * 320 + 60] == 0x295166) return i;
     return 99;
 }
 std::vector<std::uint32_t> row(unsigned i) {
@@ -181,19 +181,21 @@ bool controls() {
     press(RETRO_DEVICE_ID_JOYPAD_DOWN); CHECK(selection() == 4);
     const auto collision_on = row(4);
     press(RETRO_DEVICE_ID_JOYPAD_LEFT); const auto collision_off = row(4); CHECK(collision_off != collision_on);
+    press(RETRO_DEVICE_ID_JOYPAD_DOWN); CHECK(selection() == 5);
+    const auto infinite_off = row(5); press(RETRO_DEVICE_ID_JOYPAD_A); const auto infinite_on = row(5); CHECK(infinite_on != infinite_off);
     keyboard(RETROK_ESCAPE); CHECK(!menu());
     open(); CHECK(reopened_snapshot({{grid_on, fixed_on, left_saved, right_saved}}));
-    CHECK(row(4) == collision_off);
-    press(RETRO_DEVICE_ID_JOYPAD_UP); CHECK(selection() == 5);
+    CHECK(row(4) == collision_off && row(5) == infinite_on);
+    press(RETRO_DEVICE_ID_JOYPAD_UP); CHECK(selection() == 6);
     press(RETRO_DEVICE_ID_JOYPAD_DOWN); CHECK(selection() == 0);
     press(RETRO_DEVICE_ID_JOYPAD_UP); press(RETRO_DEVICE_ID_JOYPAD_A); CHECK(!menu());
     open(); CHECK(menu()); retro_reset(); run(); CHECK(!menu());
-    open(); CHECK(row(0) == grid_on && row(1) == fixed_on && row(2) == left_saved && row(3) == right_saved && row(4) == collision_off);
+    open(); CHECK(row(0) == grid_on && row(1) == fixed_on && row(2) == left_saved && row(3) == right_saved && row(4) == collision_off && row(5) == infinite_on);
     retro_unload_game(); CHECK(load(14)); run(); open();
-    CHECK(row(0) == grid_on && row(1) == fixed_on && row(2) == left_saved && row(3) == right_saved && row(4) == collision_off);
+    CHECK(row(0) == grid_on && row(1) == fixed_on && row(2) == left_saved && row(3) == right_saved && row(4) == collision_off && row(5) == infinite_on);
     retro_unload_game();
     retro_deinit(); retro_init(); CHECK(load(0)); run(); open();
-    CHECK(row(0) == initial && row(1) == fixed_off && row(2) == left_zero && row(3) == right_zero && row(4) == collision_on);
+    CHECK(row(0) == initial && row(1) == fixed_off && row(2) == left_zero && row(3) == right_zero && row(4) == collision_on && row(5) == infinite_off);
     retro_unload_game();
     return true;
 }
@@ -215,7 +217,8 @@ bool persistence() {
     press(RETRO_DEVICE_ID_JOYPAD_DOWN); press(RETRO_DEVICE_ID_JOYPAD_RIGHT);
     press(RETRO_DEVICE_ID_JOYPAD_DOWN); press(RETRO_DEVICE_ID_JOYPAD_RIGHT); press(RETRO_DEVICE_ID_JOYPAD_RIGHT);
     press(RETRO_DEVICE_ID_JOYPAD_DOWN); press(RETRO_DEVICE_ID_JOYPAD_RIGHT);
-    const std::vector<unsigned char> expected{'C','T','G','D',1,1,1,1,2,0};
+    press(RETRO_DEVICE_ID_JOYPAD_DOWN); press(RETRO_DEVICE_ID_JOYPAD_RIGHT);
+    const std::vector<unsigned char> expected{'C','T','G','D',2,1,1,1,2,0,1};
     CHECK(bytes() == expected);
     const auto timestamp = fs::last_write_time(file);
     for (int i = 0; i < 10; ++i) run();
@@ -228,7 +231,7 @@ bool persistence() {
     retro_unload_game(); retro_deinit(); retro_init();
     CHECK(put({'C','T','G','D',1,1}));
     CHECK(retro_load_game(nullptr)); run(); open(); press(RETRO_DEVICE_ID_JOYPAD_RIGHT);
-    CHECK(bytes() == std::vector<unsigned char>({'C','T','G','D',1,1,0,0,0,1}));
+    CHECK(bytes() == std::vector<unsigned char>({'C','T','G','D',2,1,0,0,0,1,0}));
     retro_unload_game(); retro_deinit(); retro_init();
     // Failed writes must not let a stale disk record overwrite changed session values.
     save_dir.clear(); CHECK(load(0)); run(); open();
@@ -236,9 +239,9 @@ bool persistence() {
     press(RETRO_DEVICE_ID_JOYPAD_RIGHT); CHECK(save_errors == errors + 1);
     CHECK(put({'C','T','G','D',1,0,1,30,30,0}));
     save_dir = dir.string(); retro_unload_game();
-    CHECK(bytes() == std::vector<unsigned char>({'C','T','G','D',1,1,0,0,0,1}));
+    CHECK(bytes() == std::vector<unsigned char>({'C','T','G','D',2,1,0,0,0,1,0}));
     CHECK(load(14)); run(); open(); press(RETRO_DEVICE_ID_JOYPAD_RIGHT);
-    CHECK(bytes() == std::vector<unsigned char>({'C','T','G','D',1,0,0,0,0,1}));
+    CHECK(bytes() == std::vector<unsigned char>({'C','T','G','D',2,0,0,0,0,1,0}));
     retro_unload_game(); save_dir.clear(); retro_deinit(); retro_init();
     return true;
 }
@@ -325,6 +328,26 @@ bool racing_grid_contexts() {
     press(RETRO_DEVICE_ID_JOYPAD_A); const auto gameplay_clean = frame;
     CHECK(gameplay_grid[40 * 320 + 264] == blend(gameplay_clean[40 * 320 + 264]));
     CHECK(gameplay_grid[40 * 320 + 265] == gameplay_clean[40 * 320 + 265]);
+    retro_unload_game(); return true;
+}
+
+bool block_grid_contexts() {
+    retro_deinit(); retro_init(); CHECK(load(16)); run();
+    open(); const auto clean = frame;
+    press(RETRO_DEVICE_ID_JOYPAD_A);
+    for (int y = 16; y < 240; ++y) for (int x = 32; x < 288; ++x) {
+        if (y >= 82 && y < 96) continue; // The toggle changes the menu row.
+        CHECK(frame[y * 320 + x] == ((x - 32) % 2 == 0 && (y - 16) % 2 == 0
+            ? blend(clean[y * 320 + x]) : clean[y * 320 + x]));
+    }
+    CHECK(frame[40 * 320 + 31] == clean[40 * 320 + 31]);
+    CHECK(frame[40 * 320 + 288] == clean[40 * 320 + 288]);
+    press(RETRO_DEVICE_ID_JOYPAD_B);
+    press(RETRO_DEVICE_ID_JOYPAD_A);
+    open(); const auto gameplay_grid = frame;
+    press(RETRO_DEVICE_ID_JOYPAD_A); const auto gameplay_clean = frame;
+    CHECK(gameplay_grid[40 * 320 + 284] == blend(gameplay_clean[40 * 320 + 284]));
+    CHECK(gameplay_grid[40 * 320 + 287] == gameplay_clean[40 * 320 + 287]);
     retro_unload_game(); return true;
 }
 
@@ -431,6 +454,6 @@ bool fixed_scores() {
 int main() {
     retro_set_environment(environment); retro_set_video_refresh(video); retro_set_audio_sample_batch(audio);
     retro_set_input_poll(poll); retro_set_input_state(input); retro_init();
-    const bool ok = contexts() && controls() && persistence() && grid_overlay() && racing_grid_contexts() && racing_collision_setting() && fixed_scores();
+    const bool ok = contexts() && controls() && persistence() && grid_overlay() && racing_grid_contexts() && block_grid_contexts() && racing_collision_setting() && fixed_scores();
     retro_deinit(); return ok ? 0 : 1;
 }

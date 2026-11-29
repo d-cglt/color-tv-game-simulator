@@ -318,7 +318,7 @@ constexpr std::uint64_t expected[] = {
     UINT64_C(0x3adefa7197222205), // id=12 kind=0 choice=0 effect=0
     UINT64_C(0xf5f3c96d1d3cd7bc), // id=12 kind=1 choice=0 effect=0
     UINT64_C(0x92b3f1b39487442c), // id=12 kind=1 choice=0 effect=1
-    UINT64_C(0xcfa0a0e6d74163b9), // id=12 kind=2 choice=12 effect=0
+    UINT64_C(0xc4dbc7a9a7b23ac1), // id=12 kind=2 choice=12 effect=0
     UINT64_C(0xb7c590bc3c54c5b8), // id=12 kind=6 choice=0 effect=0
     UINT64_C(0x06a9189c45117e22), // id=12 kind=3 choice=0 effect=0
     UINT64_C(0xee65d43db296b9d2), // id=12 kind=3 choice=1 effect=0
@@ -335,7 +335,7 @@ constexpr std::uint64_t expected[] = {
     UINT64_C(0x78ac1018ad338d25), // id=13 kind=0 choice=0 effect=0
     UINT64_C(0xf6b935e52d339fbc), // id=13 kind=1 choice=0 effect=0
     UINT64_C(0x70b3cf25714e1eec), // id=13 kind=1 choice=0 effect=1
-    UINT64_C(0x05a48a94d671da54), // id=13 kind=2 choice=13 effect=0
+    UINT64_C(0x9ed9897eacb34bf3), // id=13 kind=2 choice=13 effect=0
     UINT64_C(0xd8830f562da9af14), // id=13 kind=6 choice=0 effect=0
     UINT64_C(0xba282b432dc2efc1), // id=13 kind=3 choice=0 effect=0
     UINT64_C(0xb4ab1af983f999fd), // id=13 kind=3 choice=1 effect=0
@@ -352,7 +352,7 @@ constexpr std::uint64_t expected[] = {
     UINT64_C(0xfe0bd81cdb27abe5), // id=14 kind=0 choice=0 effect=0
     UINT64_C(0x577ae7e1f856f7e1), // id=14 kind=1 choice=0 effect=0
     UINT64_C(0xf07708fb422eb571), // id=14 kind=1 choice=0 effect=1
-    UINT64_C(0x040c029a50b5c3bf), // id=14 kind=2 choice=14 effect=0
+    UINT64_C(0x70bb8a8fccee47de), // id=14 kind=2 choice=14 effect=0
     UINT64_C(0xa1b31116b3cf593d), // id=14 kind=6 choice=0 effect=0
     UINT64_C(0x0c4cd66c568619da), // id=14 kind=3 choice=0 effect=0
     UINT64_C(0x0ea3e9785a2db39f), // id=14 kind=3 choice=1 effect=0
@@ -370,7 +370,7 @@ constexpr std::uint64_t expected[] = {
     UINT64_C(0xc1f3757c19b62c1d), // id=15 kind=0 choice=0 effect=0
     UINT64_C(0xadd4ec5dc1cbf9d5), // id=15 kind=1 choice=0 effect=0
     UINT64_C(0xde85234b8f7f40f5), // id=15 kind=1 choice=0 effect=1
-    UINT64_C(0xe330fabd45fa461e), // id=15 kind=2 choice=15 effect=0
+    UINT64_C(0x532bc4c031c4bcca), // id=15 kind=2 choice=15 effect=0
     UINT64_C(0x64d7345123cd7e1f), // id=15 kind=6 choice=0 effect=0
     UINT64_C(0x440c1bfdb6f74d0c), // id=15 kind=3 choice=0 effect=0
     UINT64_C(0xde972a9f53ef6732), // id=15 kind=3 choice=1 effect=0
@@ -386,7 +386,7 @@ constexpr std::uint64_t expected[] = {
     UINT64_C(0x59b52d6aad097b12), // id=15 kind=5 choice=0 effect=0
     UINT64_C(0x228b6330669d7c96), // id=15 kind=5 choice=1 effect=0
     UINT64_C(0x1c2528de9edb0a81), // id=0 kind=2 choice=0 effect=2
-    UINT64_C(0xa8dc2ea4f11cca6d), // id=7 kind=2 choice=15 effect=2
+    UINT64_C(0x0a9533b403e31e74), // id=7 kind=2 choice=15 effect=2
     UINT64_C(0x209cdf643581e1ff), // id=8 kind=4 choice=2 effect=2
     UINT64_C(0xf8c6221bff0a4c78), // id=14 kind=5 choice=1 effect=2
     UINT64_C(0xe9f4bc22a40c5c72), // id=14 kind=3 choice=0 effect=2
@@ -494,6 +494,96 @@ std::uint64_t draw(const fixtures::Case& c, bool diagnostics = false, bool rally
 }
 
 int main() {
+    {
+        ctg::BlockKuzushi game;
+        auto renderer = std::make_unique<ctg::Renderer>();
+        renderer->render_block(game);
+        const auto pixel = [&](int x, int y) { return renderer->pixels[y * 320 + x]; };
+        const unsigned brick_colors[] = {0xef6157, 0xef6157, 0xe9bc55, 0xe9bc55, 0x8bd36d, 0x8bd36d};
+        for (int row = 0; row < 6; ++row) {
+            for (int y = 0; y < 8; ++y) for (int x = 0; x < 256; ++x) {
+                const bool brick = x >= 4 && x < 254 && (x - 4) % 18 < 14 && y < 6;
+                if (pixel(32 + x, ctg::block_bank_top + row * 8 + y) != (brick ? brick_colors[row] : 0u)) return 1;
+            }
+            if (pixel(31, ctg::block_bank_top + row * 8) != 0xbdaaaa ||
+                pixel(288, ctg::block_bank_top + row * 8) != 0xbdaaaa) return 1;
+        }
+        auto& state = const_cast<ctg::BlockKuzushiState&>(game.state());
+        state.bricks.fill(false);
+        if (pixel(state.ball_x, state.ball_y) != 0) return 1;
+        game.step(0, true);
+        renderer->render_block(game, false);
+        if (pixel(state.ball_x, state.ball_y) != 0xbdaaaa) return 1;
+        for (int y = 0; y < 240; ++y) for (int x = 0; x < 320; ++x) {
+            const bool paddle = x >= state.paddle_x && x < state.paddle_x + ctg::block_paddle_width &&
+                                y >= ctg::block_paddle_y && y < ctg::block_paddle_y + ctg::block_paddle_height;
+            const bool ball = x >= state.ball_x && x < state.ball_x + ctg::block_ball_width &&
+                              y >= state.ball_y && y < state.ball_y + ctg::block_ball_height;
+            const unsigned expected = paddle || ball ? 0xbdaaaa :
+                y >= ctg::block_field_top && x >= ctg::block_field_left && x < ctg::block_field_left + ctg::block_field_width ? 0 : 0xbdaaaa;
+            if (pixel(x, y) != expected) {
+                std::fprintf(stderr, "Block field mismatch at %d,%d\n", x, y);
+                return 1;
+            }
+        }
+        // A lost ball retains its next launch position and velocity, but is not drawn while waiting.
+        state.ball_x = 110; state.ball_y = 239; state.ball_vx = 1; state.ball_vy = 2;
+        game.step(0, false);
+        if (!state.serving) return 1;
+        const int launch_x = state.ball_x, launch_y = state.ball_y;
+        const int launch_vx = state.ball_vx, launch_vy = state.ball_vy;
+        renderer->render_block(game, false);
+        if (pixel(launch_x, launch_y) != 0 || state.ball_x != launch_x || state.ball_y != launch_y ||
+            state.ball_vx != launch_vx || state.ball_vy != launch_vy) return 1;
+        game.step(0, true);
+        renderer->render_block(game, false);
+        if (state.serving || pixel(state.ball_x, state.ball_y) != 0xbdaaaa) return 1;
+        // Keep the active ball outside the HUD while checking score rendering.
+        state.ball_x = 110; state.ball_y = 180;
+        for (unsigned score : {0u, 84u, 123u}) for (unsigned previous : {0u, 47u, 321u}) for (unsigned balls : {0u, 3u, 7u}) {
+            state.score = score;
+            state.previous_score = previous;
+            state.balls_remaining = balls;
+            renderer->render_block(game);
+            const int positions[] = {60, 76, 92, 156, 172, 188, 240};
+            const unsigned digits[] = {score / 100, score / 10 % 10, score % 10, previous / 100, previous / 10 % 10, previous % 10, balls};
+            for (int y = 16; y < 42; ++y) for (int x = ctg::block_field_left; x < ctg::block_field_left + ctg::block_field_width; ++x) {
+                bool lit = false;
+                for (int i = 0; i < 7; ++i) if (y >= 18 && y < 34 && x >= positions[i] && x < positions[i] + 8)
+                    lit = (ctg::score_digits[digits[i]][(y - 18) / 2] & (8u >> ((x - positions[i]) / 2))) != 0;
+                if (pixel(x, y) != (lit ? 0xbdaaaau : 0u)) {
+                    std::fprintf(stderr, "Block score strip mismatch at %d,%d\n", x, y);
+                    return 1;
+                }
+            }
+        }
+        state.bricks.fill(true);
+        state.bricks[0] = false;
+        renderer->render_block(game);
+        if (pixel(ctg::block_bank_left, ctg::block_bank_top) != 0 ||
+            pixel(state.paddle_x, ctg::block_paddle_y) != 0xbdaaaa ||
+            pixel(state.ball_x, state.ball_y) != 0xbdaaaa) return 1;
+    }
+    {
+        fixtures::Case c{16, fixtures::hidden, 0, fixtures::plain};
+        fixtures::Fixture f(c);
+        ctg::BlockKuzushi game, preview;
+        ctg::RenderState state{16, false, false, false, false, true,
+            0, 0, 0, 0, false, {}, 15, 15, 0, 0, 0, 0, 0,
+            f.modes, f.tennis, f.demo_tennis, f.shooting, f.demo_shooting,
+            f.racing, f.demo_racing, true, {}, true};
+        state.block = &game; state.demo_block = &preview;
+        auto renderer = std::make_unique<ctg::Renderer>();
+        auto& demo = const_cast<ctg::BlockKuzushiState&>(preview.state());
+        demo.ball_x = 100; demo.ball_y = 180; demo.serving = false;
+        renderer->render(state);
+        if (renderer->pixels[180 * 320 + 100] != 0xbdaaaa || !game.state().serving) return 1;
+        demo.serving = true;
+        auto& live = const_cast<ctg::BlockKuzushiState&>(game.state());
+        live.ball_x = 100; live.ball_y = 180; live.serving = false;
+        renderer->render(state);
+        if (renderer->pixels[180 * 320 + 100] != 0) return 1;
+    }
     // The ice palette must cover walls, the variant barrier, and both score digits.
     for (bool ice : {false, true}) for (bool fixed : {false, true}) {
         ctg::TennisB game(false, true, false, false, true);
@@ -815,6 +905,37 @@ int main() {
                 }
             }
     }
+    // Block coordinates count individual 2x2-pixel cells; sampled labels sit outside the terrain.
+    for (std::uint32_t background : {0u, 0xffffffu, 0x13579bu}) {
+        auto renderer = std::make_unique<ctg::Renderer>();
+        renderer->pixels.fill(background);
+        renderer->test_grid_overlay(false, true);
+        const auto blend = [](unsigned c) { return (c * 3 + 255) / 4; };
+        const auto tinted = (blend((background >> 16) & 255) << 16) |
+                            (blend((background >> 8) & 255) << 8) | blend(background & 255);
+        for (int y = 0; y < 240; ++y) for (int x = 0; x < 320; ++x) {
+            auto expected = background;
+            if (x >= 32 && x < 288 && y >= 16)
+                expected = (x - 32) % 2 == 0 && (y - 16) % 2 == 0 ? tinted : background;
+            else {
+                int value = -1, dx = 0, dy = 0;
+                if (x >= 32 && x < 283 && y >= 10 && y < 15 && (x - 32) % 12 < 11) {
+                    value = (x - 32) / 12 * 6; dx = (x - 32) % 12; dy = y - 10;
+                } else if (x >= 20 && x < 31 && y >= 16 && (y - 16) % 8 < 5) {
+                    value = (y - 16) / 8 * 4; dx = x - 20; dy = (y - 16) % 8;
+                }
+                if (value >= 0) {
+                    const int number = dx < 4 ? value / 100 : dx < 8 ? value / 10 % 10 : value % 10;
+                    const bool ink = dx % 4 < 3 && grid_digits[number][dy * 3 + dx % 4] == '1';
+                    expected = ink ? 0xffffffu : (background & 0xfefefeu) >> 1;
+                }
+            }
+            if (renderer->pixels[y * 320 + x] != expected) {
+                std::fprintf(stderr, "Block grid mismatch at %d,%d background=%06x\n", x, y, background);
+                return 1;
+            }
+        }
+    }
     // Check every pixel, including the spaces around and inside both digits.
     for (unsigned value = 0; value < 100; ++value) {
         auto renderer = std::make_unique<ctg::Renderer>();
@@ -866,6 +987,25 @@ int main() {
             }
         }
     }
+    // Compare the full selected row, including both ends of the prototype label.
+    {
+        fixtures::Case c{16, fixtures::select, 16, fixtures::plain};
+        fixtures::Fixture f(c);
+        ctg::RenderState state{16, true, false, false, false, false, 16, 1, 0, 0,
+            true, {true, false}, 21, 30, 0, 0, 0, 0, 0, f.modes, f.tennis,
+            f.demo_tennis, f.shooting, f.demo_shooting, f.racing, f.demo_racing, true, {}, true};
+        auto actual = std::make_unique<ctg::Renderer>();
+        auto expected = std::make_unique<ctg::Renderer>();
+        actual->render(state);
+        expected->rect(55, 168, 210, 13, 0x295166);
+        expected->centered_text(171, "BLOCK KUZUSHI (PROTO)", 0x70e0ff);
+        for (unsigned y = 168; y < 181; ++y)
+            for (unsigned x = 55; x < 265; ++x)
+                if (actual->pixels[y * ctg::Graphics::width + x] != expected->pixels[y * ctg::Graphics::width + x]) {
+                    std::fprintf(stderr, "Block Kuzushi selector title differs at %u,%u\n", x, y);
+                    return 1;
+                }
+    }
     // Check the actual title pixels, including the area where an old suffix
     // would appear, in all three Racing title presentation paths.
     for (auto kind : {fixtures::select, fixtures::launch, fixtures::hidden}) {
@@ -880,8 +1020,8 @@ int main() {
         actual->render(state);
         expected_title->render_racing(f.demo_racing, false, true, {});
         if (kind != fixtures::hidden) expected_title->darken_panel();
-        const unsigned y = kind == fixtures::select ? 171 : kind == fixtures::launch ? 58 : 226;
-        if (kind == fixtures::select) expected_title->rect(55, 168, 210, 13, 0x295166);
+        const unsigned y = kind == fixtures::select ? 155 : kind == fixtures::launch ? 58 : 226;
+        if (kind == fixtures::select) expected_title->rect(55, 152, 210, 13, 0x295166);
         expected_title->centered_text(y, "RACING 112", kind == fixtures::select ? 0x70e0ff : 0xffffff);
         for (unsigned py = y; py < y + 7; ++py)
             for (unsigned x = 0; x < ctg::Graphics::width; ++x)
@@ -1079,6 +1219,33 @@ int main() {
         };
         if (!contains_gray_text("BAD ROAD") || !contains_gray_text("OFF")) {
             std::fprintf(stderr, "Racing row %u missing selected BAD ROAD or OFF value\n", choice);
+            return 1;
+        }
+    }
+    // Racing's selector page also exposes the selectable Block Kuzushi row.
+    for (bool monochrome : {false, true}) {
+        fixtures::Case c{15, fixtures::select, 15, fixtures::plain};
+        fixtures::Fixture f(c);
+        const ctg::RenderState state{15, true, false, false, false, false,
+            15, 0, 0, 0, true, {true, false}, 21, 30, 0, 0, 0, 0, 0,
+            f.modes, f.tennis, f.demo_tennis, f.shooting, f.demo_shooting,
+            f.racing, f.demo_racing, true, {}, true};
+        auto renderer = std::make_unique<ctg::Renderer>();
+        renderer->render(state);
+        if (monochrome) { renderer->grayscale(); renderer->monochrome_selection_outline(state); }
+        auto mask = std::make_unique<ctg::Graphics>();
+        const char* label = "BLOCK KUZUSHI (PROTO)";
+        mask->text(0, 0, label, 0xffffff);
+        const unsigned x = (320 - std::strlen(label) * 6) / 2;
+        for (unsigned py = 0; py < 7; ++py) for (unsigned px = 0; px < std::strlen(label) * 6; ++px) {
+            if (mask->pixels[py * 320 + px] == 0xffffff &&
+                renderer->pixels[(171 + py) * 320 + x + px] != 0xffffff) {
+                std::fprintf(stderr, "Block Kuzushi selector label missing or incorrect (mono=%d)\n", monochrome);
+                return 1;
+            }
+        }
+        if (monochrome && renderer->pixels[152 * 320 + 55] != 0xffffff) {
+            std::fprintf(stderr, "Monochrome selector outline did not follow Racing\n");
             return 1;
         }
     }

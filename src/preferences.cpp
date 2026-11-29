@@ -67,7 +67,7 @@ bool valid(const Data& data) {
         data[9] < 5 || data[9] > 30 || data[9] % 5 ||
         data[10] > 4 || data[11] > 3 || data[12] > 2) return false;
     for (std::size_t i = 13; i < 27; ++i) if (data[i] > 3) return false;
-    return data[27] <= 2 && data[28] <= 2 && data[29] <= 2 && data[30] <= 2 && data[31] <= 1 && data[32] <= 1 && data[33] <= 1 && data[34] <= 1 && data[35] <= 1;
+    return data[27] <= 2 && data[28] <= 2 && data[29] <= 2 && data[30] <= 2 && data[31] <= 1 && data[32] <= 1 && data[33] <= 1 && data[34] <= 1 && data[35] <= 1 && data[36] <= 2;
 }
 }
 
@@ -145,7 +145,7 @@ bool write(const std::filesystem::path& path, const Data& data, const Unknown& u
     try {
         if (!valid(data) || unknown.size() > 65536 - 5 - (data.size() - 5) * 5) return false;
         std::vector<unsigned char> bytes{'C', 'T', 'G', 'P', 9};
-        std::array<bool, 36> retained{};
+        std::array<bool, Data{}.size()> retained{};
         for (std::size_t pos = 0; pos + 4 <= unknown.size();) {
             const unsigned id = unknown[pos] | (unsigned(unknown[pos + 1]) << 8);
             const unsigned length = unknown[pos + 2] | (unsigned(unknown[pos + 3]) << 8);
@@ -166,11 +166,13 @@ bool read_diagnostic(const std::filesystem::path& path, DiagnosticData& data) no
         if (path.empty()) return false;
         std::ifstream file(path, std::ios::binary);
         DiagnosticData record{};
-        if (!file.read(reinterpret_cast<char*>(record.data()), record.size()) ||
-            file.peek() != std::char_traits<char>::eof() || file.bad() ||
+        if (!file.read(reinterpret_cast<char*>(record.data()), 10) ||
             record[0] != 'C' || record[1] != 'T' || record[2] != 'G' || record[3] != 'D' ||
-            record[4] != 1 || record[5] > 1 || record[6] > 1 ||
+            (record[4] != 1 && record[4] != 2) || record[5] > 1 || record[6] > 1 ||
             record[7] > 30 || record[8] > 30 || record[9] > 1) return false;
+        if (record[4] == 2 && (!file.read(reinterpret_cast<char*>(&record[10]), 1) || record[10] > 1)) return false;
+        if (file.peek() != std::char_traits<char>::eof() || file.bad()) return false;
+        record[4] = 2;
         data = record;
         return true;
     } catch (...) { return false; }

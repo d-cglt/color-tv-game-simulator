@@ -71,7 +71,8 @@ void press(unsigned id);
 void exit_pause();
 std::uint32_t pixel(int x, int y);
 // Display positions map to stable content IDs, independently of numeric order.
-inline constexpr std::array<unsigned, 16> display_ids{{2, 3, 6, 7, 10, 11, 0, 1, 4, 5, 8, 9, 12, 13, 14, 15}};
+inline constexpr std::array<unsigned, 17> display_ids{{2, 3, 6, 7, 10, 11, 0, 1, 4, 5, 8, 9, 12, 13, 14, 15, 16}};
+int block_scenarios(ContentContext& context);
 int boot_generator_scenarios(ContentContext& context);
 int demo_preview_scenarios(ContentContext& context);
 struct MenuSnapshot { std::vector<unsigned char> option; };

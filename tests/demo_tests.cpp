@@ -138,7 +138,7 @@ int main() {
     Original original;
     CHECK(demo.current_id() == ctg::slot_count);
     // Reuse instances across slots to exercise switching as well as initialization.
-    for (unsigned id = 0; id < ctg::slot_count; ++id) {
+    for (unsigned id = 0; id < 16; ++id) {
         for (unsigned frame = 0; frame < 4000; ++frame) {
             if (frame == 600 || frame == 1200) {
                 original.paddle_movement_rebound = frame == 600;
@@ -165,6 +165,19 @@ int main() {
             CHECK((events & ~(ctg::sound_wall | ctg::sound_paddle | ctg::sound_point | ctg::sound_win | ctg::sound_shot)) == 0);
             CHECK(same(demo, original));
         }
+    }
+    // Block Kuzushi preview serves automatically and actually reaches the bank.
+    {
+        ctg::Demo block_demo;
+        block_demo.step(16, false, true);
+        CHECK(block_demo.block.state().ball_x == 280 && block_demo.block.state().ball_y == 19);
+        for (int frame = 0; frame < 499; ++frame) block_demo.step(16, false, true);
+        CHECK(block_demo.current_id() == 16 && block_demo.block.state().score > 0);
+        block_demo.reset();
+        CHECK(block_demo.current_id() == ctg::slot_count);
+        block_demo.step(16, false, true);
+        CHECK(block_demo.block.state().score == 0);
+        CHECK(block_demo.block.state().ball_x == 280 && block_demo.block.state().ball_y == 19);
     }
     // Fast Ping-Pong previews must develop rallies rather than repeatedly miss the serve.
     for (unsigned id : {12u, 13u}) for (bool small : {false, true}) {

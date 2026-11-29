@@ -42,7 +42,7 @@ int main() {
     for (unsigned id = 0; id < 256; ++id) {
         descriptor[4] = static_cast<unsigned char>(id);
         const auto parsed = ctg::parse_content(descriptor, sizeof(descriptor));
-        CHECK(bool(parsed) == (id < 16));
+        CHECK(bool(parsed) == (id < ctg::slot_count));
         if (parsed) CHECK(*parsed == id);
     }
     const char* const expected_names[] = {
@@ -54,7 +54,8 @@ int main() {
         "Volleyball Original - Singles (Color TV Game 6 + 15).ctg", "Volleyball Original - Doubles (Color TV Game 6 + 15).ctg",
         "Ping-Pong - Singles (Color TV Game 15).ctg", "Ping-Pong - Doubles (Color TV Game 15).ctg",
         "Shooting Game (Color TV Game 15).ctg",
-        "Racing 112 (Color TV Game Racing 112).ctg"
+        "Racing 112 (Color TV Game Racing 112).ctg",
+        "Block Kuzushi (Color TV Game Block Kuzushi).ctg"
     };
     static_assert(sizeof(expected_names) / sizeof(expected_names[0]) == ctg::slot_count);
     const auto former_dir = base / "old-save" / "color-tv-game" / "content";
@@ -133,7 +134,7 @@ int main() {
         existing.write(bytes, sizeof(bytes));
     }
     const auto collisions = ctg::generate_game_files(collision_system.u8string().c_str());
-    CHECK(collisions.created == 4 && collisions.existing == 12 && collisions.failed == 0);
+    CHECK(collisions.created == 5 && collisions.existing == 12 && collisions.failed == 0);
     for (unsigned id = 0; id < 12; ++id) {
         std::ifstream existing(collision_dir / expected_names[id], std::ios::binary);
         const std::string bytes((std::istreambuf_iterator<char>(existing)), {});

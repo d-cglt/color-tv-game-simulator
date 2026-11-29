@@ -4,6 +4,7 @@
 #include "tennis_b.h"
 #include "shooting.h"
 #include "racing.h"
+#include "block_kuzushi.h"
 
 namespace ctg {
 constexpr int rally_x(int col) { return 37 + col * 6; }
@@ -21,10 +22,10 @@ enum RacingRow : unsigned { racing_return, racing_start, racing_mode_row, racing
                             racing_row_count };
 enum ShootingRow : unsigned { shooting_return, shooting_start, shooting_target_row, shooting_direction_row,
                               shooting_target_size_row, shooting_speed_row, shooting_shots_row, shooting_row_count };
-constexpr unsigned option_count(unsigned id) { return id == 15 ? static_cast<unsigned>(racing_row_count) : id == 14 ? static_cast<unsigned>(shooting_row_count) : (id >= 4 && id <= 7) ? 8u : 7u; }
+constexpr unsigned option_count(unsigned id) { return id == 16 ? 3u : id == 15 ? static_cast<unsigned>(racing_row_count) : id == 14 ? static_cast<unsigned>(shooting_row_count) : (id >= 4 && id <= 7) ? 8u : 7u; }
 constexpr bool row_visible(unsigned id, unsigned row, bool original, bool locked) {
     if (locked && row == 0) return false;
-    if (!original || id == 15) return true;
+    if (!original || id == 15 || id == 16) return true;
     return id == 14 ? row != shooting_direction_row && row != shooting_shots_row
                     : row != 2 && row != 6 && row != 7;
 }
@@ -91,18 +92,22 @@ struct RenderState {
     bool direct_launch_locked = false;
     bool ice_hockey = false;
     bool original_features = false;
+    const BlockKuzushi* block = nullptr;
+    const BlockKuzushi* demo_block = nullptr;
+    unsigned block_balls = 3;
 };
 
 class Renderer : public Graphics {
 public:
-    void test_grid_overlay(bool racing = false);
+    void test_grid_overlay(bool racing = false, bool block = false);
     void rally_score_value(bool right, unsigned value, std::uint32_t color);
     void render_tennis(const TennisB& game, bool show_score = true, ScoreOverride scores = {});
     void render_shooting(const Shooting& game, bool show_score = true, ScoreOverride scores = {});
+    void render_block(const BlockKuzushi& game, bool show_score = true);
     void render_racing_score(const RacingState& state, ScoreOverride scores = {});
     void render_racing(const Racing& game, bool show_score = true, bool player_visible = true, ScoreOverride scores = {});
     void render(const RenderState& state);
     void monochrome_selection_outline(const RenderState& state);
-    void diagnostic_menu(bool grid, ScoreOverride scores, bool car_collision, unsigned choice);
+    void diagnostic_menu(bool grid, ScoreOverride scores, bool car_collision, bool infinite_lives, unsigned choice);
 };
 }

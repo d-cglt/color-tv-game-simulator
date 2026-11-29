@@ -261,6 +261,17 @@ int persistence_selector_demo_scenarios(ContentContext& context) {
         retro_unload_game();
     }
 
+    // Up wraps from the first game to Block Kuzushi; confirmation opens it.
+    CHECK(retro_load_game(nullptr)); retro_run();
+    press(RETRO_DEVICE_ID_JOYPAD_UP);
+    CHECK(same_menu(frame, selectors[16]));
+    { std::ifstream in(last_game, std::ios::binary); CHECK(in.get() == 16 && in.get() == std::char_traits<char>::eof()); }
+    press(RETRO_DEVICE_ID_JOYPAD_A); CHECK(same_menu(frame, direct_menus[16]));
+    press(RETRO_DEVICE_ID_JOYPAD_B); CHECK(same_menu(frame, selectors[16]));
+    press(RETRO_DEVICE_ID_JOYPAD_DOWN); CHECK(same_menu(frame, selectors[0]));
+    { std::ifstream in(last_game, std::ios::binary); CHECK(in.get() == 2 && in.get() == std::char_traits<char>::eof()); }
+    retro_unload_game();
+
     // A highlighted selection survives unload, deinit, and a fresh startup without confirmation.
     CHECK(retro_load_game(nullptr)); retro_run();
     for (unsigned i = 0; i < 7; ++i) {
@@ -279,7 +290,7 @@ int persistence_selector_demo_scenarios(ContentContext& context) {
     // First overrides saved state; direct content overrides every startup mode.
     for (const char* mode : {"Last used", "First", "Random"}) {
         start_game_value = mode;
-        for (unsigned id : {0u, 7u, 14u, 15u}) {
+        for (unsigned id : {0u, 7u, 14u, 15u, 16u}) {
             bytes[4] = static_cast<unsigned char>(id);
             CHECK(retro_load_game(&game)); retro_run();
             CHECK(same_menu(frame, direct_menus[id])); retro_unload_game();
@@ -292,7 +303,7 @@ int persistence_selector_demo_scenarios(ContentContext& context) {
     // Last used reads the persisted binary ID on startup; absent, out-of-range,
     // empty and oversized records all fall back safely to the first entry.
     start_game_value = "Last used";
-    for (const std::vector<unsigned char>& record : std::vector<std::vector<unsigned char>>{{7}, {}, {16}, {255}, {7, 0}}) {
+    for (const std::vector<unsigned char>& record : std::vector<std::vector<unsigned char>>{{7}, {}, {17}, {255}, {7, 0}}) {
         { std::ofstream out(last_game, std::ios::binary | std::ios::trunc);
           CHECK(out.good());
           if (!record.empty()) out.write(reinterpret_cast<const char*>(record.data()), record.size());
@@ -317,7 +328,7 @@ int persistence_selector_demo_scenarios(ContentContext& context) {
     // Random must choose valid entries and vary across launches. The probability
     // of a uniform random implementation choosing one ID 128 times is negligible.
     start_game_value = "Random";
-    std::array<bool, 16> seen{};
+    std::array<bool, 17> seen{};
     for (unsigned attempt = 0; attempt < 128; ++attempt) {
         CHECK(retro_load_game(nullptr)); retro_run();
         unsigned id = 0;
@@ -391,7 +402,7 @@ int persistence_selector_demo_scenarios(ContentContext& context) {
         CHECK(same_menu(frame, selectors[0]));
         buttons = 0; retro_unload_game();
 
-        std::array<bool, 16> rotated_seen{};
+        std::array<bool, 17> rotated_seen{};
         for (unsigned attempt = 0; attempt < 16; ++attempt) {
             CHECK(retro_load_game(nullptr));
             for (int i = 0; i < 1500; ++i) retro_run();

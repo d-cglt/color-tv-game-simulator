@@ -13,7 +13,7 @@ The former B group (IDs 2, 3, 6, 7, 10 and 11) is now **Original**; the former A
 - [x] User confirmed the RetroArch checks for Original/Variant menu and demo labels, generated filenames, and launching one file from each group.
 
 - [x] Update menus, generated filenames and launcher names while retaining A/B launcher aliases and existing files.
-- [ ] Confirm the new labels and generated files in RetroArch.
+- [x] Confirm the new labels and generated files in RetroArch; the user confirmed menu and demo labels, filenames and one launch from each group.
 - [ ] Investigate the user-supplied [Nintendo Encyclopedia wiki](https://w.atwiki.jp/nitendo/pages/9742.html) and compare original diagrams or hardware; see [research notes](RESEARCH.md).
 
 The milestone history below retains the A/B names used at the time of implementation and testing. A temporary inversion preceded restoration of those labels; neither that inversion nor the current renaming changed gameplay or constitutes a new playtest.
@@ -153,7 +153,7 @@ Latest development check: a clean Linux Debug build with `-Wall -Wextra -Wpedant
 ## Milestone 5: Menu and controllers — pending
 
 - [x] Support launching the core without a `.ctg` file and display a game-selection menu for the 15 existing variants (IDs 0–14); retain direct `.ctg` loading and its game-specific launch menu. Headless tests cover navigation and loading.
-- [ ] Complete and validate the additional Racing entry (ID 15) in selection and direct-content launch without changing the existing entries or settings.
+- [x] Integrate the Racing entry (ID 15) in selection and direct-content launch while preserving existing entries and settings; automated selector, direct-content and lifecycle tests cover the integration. Broader real-frontend path validation remains open under Milestone 10.
 - [x] Render horizontally centered menus over the selected or opened game's background, updating the background as the selection changes.
 - [x] Provide a no-content launch script with native and RetroDECK frontend argument tests.
 - [ ] Verify no-content launch, centered menus, navigation and return behavior interactively in RetroArch.
@@ -178,8 +178,8 @@ Latest development check: a clean Linux Debug build with `-Wall -Wextra -Wpedant
 - [x] Add automated persistence coverage for launch paths, reset, reload, preference types, per-game modes and invalid or unavailable storage.
 - [x] User confirmed game-menu settings persistence in RetroArch across reset, full exits and direct `.ctg` / no-content launches.
 - [x] Investigate paddle rebounds without changing gameplay: the CTG-15S manual describes dependence on current or preceding paddle movement, whereas the reference and current implementation use contact position. Exact slope selection and motion-history lifetime remain unverified.
-- [ ] Evaluate a separately selectable movement-history rebound prototype against current hit-position behavior; test all paddle ownership paths, AI and horizontal-rally edge cases before deciding whether to change defaults. Do not claim hardware accuracy without evidence.
-- [ ] Design optional rally behavior choices: a baseline based on the Thomas Visvader simulation and an optional modern long-rally intervention (final name to be decided). Keep intervention off by default, clearly distinguish it from original behavior, and document how it works.
+- [ ] Evaluate the implemented selectable Paddle movement rebound against Hit position across paddle ownership paths, AI and horizontal-rally edge cases before deciding whether to change defaults. Hit position remains the default; the user observed horizontal rallies and tested anti-stalemate. Do not claim hardware accuracy without evidence.
+- [ ] Evaluate the implemented rebound choices and modern Anti-stalemate intervention against the simulation baseline and available evidence. Anti-stalemate is On by default and can be switched Off; it adds a small vertical angle on the third consecutive horizontal paddle rebound and is not established as original behavior.
 - [ ] Test speed and rally options, including deterministic behavior.
 - [ ] Design and document player and game-specific controller mappings, including suitable alternatives for paddles or shooting input where available.
 - [ ] Test navigation, controller configuration, player assignments and input edge cases in supported frontends.
@@ -214,7 +214,7 @@ Latest development check: a clean Linux Debug build with `-Wall -Wextra -Wpedant
 - [x] User confirmed a manual save-state attempt reports that save states are not supported by the core.
 - [ ] Verify manual load failure messaging and launcher rewind settings in a real frontend; manual core loading relies on the frontend honoring unsupported serialization.
 - [x] Add a core option to generate the original 15 named `.ctg` files on demand under `Nintendo Color TV-Game` in the frontend system directory, with provisional console-availability labels, preservation of existing files, and generator and core-option tests, including automatic reset where supported and manual-reset fallback. Shooting Game has no unnecessary variant label.
-- [ ] Integrate and validate the updated generator's 16 descriptors, including the single ID 15 Racing descriptor; older released cores reject that new ID.
+- [x] Integrate and validate the generator's Racing descriptor (ID 15) alongside the original 15; generator and simulated-frontend tests cover creation and parsing. The generator now also includes Block Kuzushi (ID 16), for 17 descriptors; older released cores reject newer IDs.
 - [x] Verify generation of all 15 original valid descriptors in RetroDECK on Linux and confirm that the generated Tennis B Singles file opens its launch menu in RetroArch. Confirm the core option reports all 15 existing files and resets to Ready after generation.
 - [x] Launch all 15 generated files individually in RetroDECK on Linux; each reached 320×240 video output without RetroArch error logs. This smoke test did not start or verify gameplay.
 - [ ] Verify generated games and frontend messages in RetroArch on Windows; add other appropriate core options and metadata.
@@ -253,12 +253,12 @@ Latest development check: a clean Linux Debug build with `-Wall -Wextra -Wpedant
 - [x] Make demo previews follow applicable selected game options, with independent demo randomness. Score and shot limits and opponent mode do not govern previews; Racing carries its preview road and traffic layout into the race, with the player centered in the selected lane.
 - [x] User confirmed option-aware previews and the narrow Racing result background in RetroArch.
 - [x] Improve fast rally demos by allowing human-rate paddle motion; add fast Ping-Pong rally regressions for both paddle sizes. Seek frontend feedback and continue assessing other variants.
-- [ ] Organize core options by topic, such as gameplay, video and audio; check category support and fallback behavior in Libretro frontends.
-- [ ] Explore a core option to hide and deactivate features not present on the original hardware, such as vibration, single-player AI and custom options. Define the affected features using available evidence, and design how previous settings are restored when the mode is disabled; hiding options may depend on frontend support.
-- [ ] Add an option to prevent switching to another game when the core was launched with a specific content selector, while preserving normal selection for no-content launches.
+- [ ] Check core-option category presentation and fallback in Libretro frontends. Video, Audio and Gameplay categories and flat v1/v0 fallback are implemented; simulated frontend tests cover registration and fallback, but real-frontend category presentation is not recorded.
+- [x] Add Original features mode to restrict selected rally and Shooting features while preserving settings for restoration; vibration and stereo are forced off but remain visible. Automated tests cover restoration and option versions, and the user confirmed the mode and menus in RetroArch. Restrictions are approximations, not proof of hardware fidelity.
+- [x] Add Lock direct-launched game, preserving normal no-content selection; simulated frontend tests cover navigation, reset and switching. The user confirmed direct-launch locking in RetroArch, but the subsequently hidden Return layout was not separately confirmed.
 - [ ] Add a player-side option: choose left or right in one-player games, or reverse player assignments in two-player mode.
-- [ ] Explore optional positional stereo sound based on the ball or vehicle position; retain an appropriate non-positional mode and treat stereo as a modern enhancement.
-- [ ] Explore an optional **Ice Hockey** mode with slight paddle glide and a different background color, as a modern variant rather than an original-hardware claim.
+- [x] Add optional positional stereo sound with a non-positional default; the user confirmed stereo in RetroArch. This is a modern enhancement.
+- [x] Add optional **Ice Hockey** with paddle glide and an icy court as a modern variant, not an original-hardware claim; the user confirmed the ice visuals in RetroArch.
 - [ ] Add concise in-core control documentation for each game, considering available menu space and frontend input mappings.
 
 **Acceptance:** options and metadata work as documented, unsupported state operations fail safely, and frontend behavior is recorded.
@@ -294,7 +294,7 @@ For 0.1.2, Linux is the established target; Windows x86-64 and macOS Intel remai
 - [ ] Use existing frontend confirmations where applicable and perform only a concise smoke test of content loading, controls, video, audio and lifecycle on each intended release platform; investigate failures rather than repeating complete playthroughs.
 - [ ] Review licenses and asset rights; prepare versioned artifacts, core metadata, installation instructions, controls and known limitations.
 - [ ] Record test environments and results, and verify packages before distribution.
-- [ ] Investigate Linux ARM support for Raspberry Pi, targeting ARM64 initially and assessing ARM 32-bit separately, including toolchain and runtime requirements.
+- [ ] Investigate Linux ARM support for Raspberry Pi, including ARM 32-bit separately and device runtime requirements. An experimental hosted Ubuntu ARM64 build and automated tests passed; runtime symbol requirements are documented in [ARM64_TESTING.md](ARM64_TESTING.md), but Raspberry Pi validation remains open.
 - [ ] Explore potential Recalbox and RetroPie integration. Compile and test on relevant ARM hardware and frontends, including content loading, controls, video, audio and lifecycle, before claiming compatibility; integration and distribution depend on each project's requirements.
 
 **Acceptance:** passing tests and reproducible builds for the platforms actually shipped, recorded essential frontend checks, and release packages with documented licensing and limitations. Windows and macOS Intel remain experimental targets; do not claim frontend support without validation. Upstream acceptance is a separate process and is not assumed.
@@ -333,7 +333,7 @@ The current scope includes **one player on a spacious or narrow road and two-pla
 - [x] Match road-edge thickness to the tires and try a reverse-scrolling Racing preview at 120 speed units in menus, during the startup jingle and after game over. Carry the preview layout into the race without resetting positions; seek frontend feedback on the transition.
 - [x] Add the user's score-50 jingle: eight 0.132-second tones (475/627/874/475/627/874/475/627 Hz), then 874 Hz for 0.256 seconds. User confirmed it in RetroArch.
 - [x] User initially confirmed the prototype's pass-based scoring in RetroArch; subsequent video analysis identified a section-based rule. Award a point when the bottom of a road gap reaches the screen bottom unless that section had a collision; seek frontend confirmation.
-- [ ] User reported left-stick steering was too fast. Replace absolute position mapping with provisional rate-based steering and seek frontend feedback.
+- [ ] User reported left-stick steering was too fast. Provisional rate-based steering replaced absolute positioning, with automated steering tests; feedback specifically on the revised response is not recorded.
 - [x] Investigate the user's observations that score follows road gaps, one car appears per section, active duration may be 64 seconds, and a full-speed score may reach 96; record candidate runs and uncertainties in [RESEARCH.md](RESEARCH.md). A recorded 96 is not proof of a maximum.
 - [x] Tie a single opponent to each road section ahead of the gap and retain the final score during game over; the 40-pixel offset is provisional. Following user screenshots, clip the opponent inside approximate top and bottom screen insets; collision and scoring geometry are unchanged.
 - [x] At the user's request, scale V1 and V2 road/traffic movement by 96/54; a deterministic full-V2, no-collision engine test reached 96 points in 60 active seconds, and the user confirmed 96 points in a perfect RetroArch run under the previous timer. With the 64-second active timer, the deterministic run reaches 102 points; the approximately four-second startup remains separate and unchanged. Original timing and maximum score still require verification.
@@ -360,7 +360,7 @@ The current scope includes **one player on a spacious or narrow road and two-pla
 - [x] Make the seven reported configurations and all 16 combinations of four binary difficulty switches selectable, with additional one-player low/low gearing.
 - [x] User confirmed BAD ROAD spacing, dirt border color, preview, rumble on dirt, and vibration on exiting dirt in RetroArch.
 - [ ] Research original numbering and behavior before implementing a derived game-number label. Further research wide/narrow roads, speed combinations, two-player track and speed fidelity, straight/zigzag traffic, optional roadside collisions, bad-road steering hazards, one/two opponents, road scrolling and markers, crashes, scoring, timers, game-over, restart, graphics and sound. Investigate optional AI assistance only as a clearly labeled modern addition; do not assume any details verified.
-- [ ] Test every base game and its 16 combinations or document evidence-backed exceptions; cover steering limits, digital and analog input, multiplayer, collision boundaries, scoring, timing, configuration, restart and transitions with deterministic tests. Compare visuals, sound and play with recordings and hardware where available, then record representative real-frontend playthroughs and limitations.
+- [ ] Test every base game and its 16 combinations or document evidence-backed exceptions; cover steering limits, digital and analog input, multiplayer, collision boundaries, scoring, timing, configuration, restart and transitions with deterministic tests. Automated Racing tests exercise the seven reported groups and their 16 switch combinations plus two additional groups; full coverage of every listed behavior and representative frontend playthroughs is not established. Compare visuals, sound and play with available evidence and record limitations.
 
 **Acceptance:** the researched mode/variation matrix is selectable and playable, with automated coverage of all supported combinations, documented control mappings and frontend checks; any unverified mechanics and unsupported combinations are explicit.
 
@@ -369,6 +369,8 @@ The current scope includes **one player on a spacious or narrow road and two-pla
 - [x] Integrate a provisional Game 1-style prototype as ID 16, with selector, direct launch, 3/5/7-ball preference, controls, lifecycle and preview; preserve IDs 0–15. Geometry follows user measurements and video analysis. Manual row scoring and the first paddle-triggered rebuild are implemented; after the second clear, the empty bank and continued ball play are provisional pending hardware evidence. Physics, initial layout and sound remain provisional.
 - [ ] Compare the prototype and its controls with further evidence. The user confirmed the locally packaged 0.2.2 Linux core in RetroArch. The local build and all 24 CTest tests pass, including model, selector, preferences, rendering and simulated-frontend lifecycle checks; the selector package target also builds. These checks do not establish hardware fidelity.
 
+- [ ] Add optional Block Kuzushi vibration for relevant gameplay events, using the existing Vibration core option and handling unsupported controllers gracefully.
+- [ ] Investigate and implement Block Kuzushi paddle travel partly outside the playfield, as in CTG-6/15; test rendering, travel limits and collision behavior.
 - [ ] Research the six secondary-source names and distinguishing rules: Standard Block Kuzushi (traditional), Easy (missing row), Safe (protective blocks), Block Through (timed, ball passes through), Block Flash (flashing targets), and Block Kill (a reported Through/Flash combination with a different layout). Verify names, translations, arrangements and rules against manual illustrations and gameplay before implementation.
 - [ ] Research rotary paddle and serve button, ball-count choices reported as 3/5/7, block layouts and colors, rebound physics, score/high score, time limits, flashing timing, game-over, restart and sound. Verify the reported ceiling-triggered half-width paddle and restoration after a lost ball.
 - [ ] Analyze the period commercial frame by frame for layouts, paddle and ball movement, block destruction, flashing, scores, colors and proportions. Treat edits, staging and speed changes as possible; cross-check against manual illustrations and gameplay recordings rather than inferring exact timing or physics from the commercial.

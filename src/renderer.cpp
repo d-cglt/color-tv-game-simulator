@@ -11,12 +11,12 @@ using namespace menu;
 void Renderer::test_grid_overlay(bool racing, bool block) {
     constexpr int block_grid_cell = block_cell;
     const int columns = block ? block_field_width / block_grid_cell : racing ? racing_road_columns : 41;
-    const auto grid_x = [racing, block](int col) { return block ? block_field_left + col * block_grid_cell : racing ? racing_x(col) : rally_x(col); };
+    const auto grid_x = [racing, block, block_grid_cell](int col) { return block ? block_field_left + col * block_grid_cell : racing ? racing_x(col) : rally_x(col); };
     // Leave the last pixel of each cell untinted.
     const int tint_width = block ? block_grid_cell - 1 : racing ? racing_cell_width - 1 : 5;
     const int rows = block ? (block_field_height - block_field_top) / block_grid_cell : racing ? racing_road_rows : 50;
     const int tint_height = block ? block_grid_cell - 1 : racing ? racing_cell_height - 1 : 3;
-    const auto grid_y = [racing, block](int row) { return block ? block_field_top + row * block_grid_cell : racing ? row * racing_cell_height : rally_y(row); };
+    const auto grid_y = [racing, block, block_grid_cell](int row) { return block ? block_field_top + row * block_grid_cell : racing ? row * racing_cell_height : rally_y(row); };
     for (int row = 0; row < rows; ++row)
         for (int col = 0; col < columns; ++col)
             for (int dy = 0; dy < tint_height; ++dy)

@@ -110,7 +110,7 @@ if(BUILD_TESTING)
     tests/core_video_rumble_scenarios.cpp
     src/content.cpp)
   target_include_directories(core_tests PRIVATE src third_party/libretro)
-  target_link_libraries(core_tests PRIVATE colortvgame_libretro)
+  target_link_libraries(core_tests PRIVATE colortvgame_libretro tennis_b)
   target_compile_definitions(core_tests PRIVATE CONTENT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/content" RETRO_IMPORT_SYMBOLS)
   add_test(NAME core_tests COMMAND core_tests)
 

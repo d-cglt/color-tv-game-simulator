@@ -2,9 +2,9 @@
 
 Newest first. The 0.2.1 entry was revised to match the player-oriented release notes; other historical entries retain their recorded wording. References to draft or unpublished status are historical and do not establish current release availability.
 
-## 0.2.3 release notes — draft
+## 0.2.3 release notes
 
-These notes describe the current changes since `v0.2.2` and are prepared for user review, not publication.
+These notes describe the changes since `v0.2.2`.
 
 ### Changes since 0.2.2
 
@@ -15,7 +15,7 @@ These notes describe the current changes since `v0.2.2` and are prepared for use
 
 ### Compatibility and validation
 
-The user reports that the development build playtests OK in RetroArch, including the revised speeds, small paddle, feint and sensitivity. The user also reports playtesting the subsequent ball collision-stepping correction. A fresh Linux x86-64 Release build passed all 25 CTest tests. The local Linux and selector candidate archives were inspected; the packaged core matches the tested build and the selector archive contains IDs 0–16. These checks do not validate the packages in a real frontend or establish original-hardware fidelity. Cross-platform CI [run 47121716714](https://github.com/d-cglt/color-tv-game-simulator/actions/runs/47121716714) built and tested Linux x86-64, Linux ARM64, Windows x86-64 and macOS Intel at commit `9f4dd6e`; its artifacts have not been independently validated in a frontend. Linux ARM64, Windows and macOS remain experimental, and Apple Silicon is not built by CI. This release has not been published.
+The user reports that the development build playtests OK in RetroArch, including the revised speeds, small paddle, feint and sensitivity. The user also reports playtesting the subsequent ball collision-stepping correction. A fresh Linux x86-64 Release build passed all 25 CTest tests. The local Linux and selector candidate archives were inspected; the packaged core matches the tested build and the selector archive contains IDs 0–16. These checks do not validate the packages in a real frontend or establish original-hardware fidelity. Cross-platform CI [run 47121716714](https://github.com/d-cglt/color-tv-game-simulator/actions/runs/47121716714) built and tested Linux x86-64, Linux ARM64, Windows x86-64 and macOS Intel at commit `9f4dd6e`; its artifacts have not been independently validated in a frontend. Linux ARM64, Windows and macOS remain experimental, and Apple Silicon is not built by CI. The [0.2.3 release](https://github.com/d-cglt/color-tv-game-simulator/releases/tag/v0.2.3) is published.
 
 Block behavior remains provisional, including speed levels, small-paddle persistence and feint timing and trajectory; other Block modes, the safety row and stage-dependent rebound angles are not implemented. XRGB8888 frontend support is required; save states and rewind are unsupported.
 

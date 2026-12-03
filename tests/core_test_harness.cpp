@@ -11,12 +11,13 @@ bool set_variable_supported = true, variable_updated = false, variable_update_su
 std::string generate_value = "Ready", last_set_key, last_set_value, generate_definition;
 std::string demo_sounds_value, demo_sounds_definition;
 std::string shooting_fire_sound_value, direct_launch_lock_value, stereo_value;
+std::string analog_sensitivity_value, digital_sensitivity_value;
 unsigned stereo_pairs = 0;
 std::string rebound_value, rebound_definition;
 std::string anti_stalemate_value, anti_stalemate_definition;
 unsigned core_options_version = 0;
 bool anti_stalemate_modern_definition = false, vibration_modern_definition = false, rf_quality_modern_definition = false;
-std::string vibration_value, vibration_definition;
+std::string vibration_value, vibration_definition, original_features_value;
 std::vector<RumbleCall> rumble_calls;
 bool rumble_available = false, rumble_accept = true;
 unsigned rumble_queries = 0;
@@ -27,7 +28,7 @@ std::string demo_rotation_value = "Off", demo_rotation_definition;
 std::string start_game_value = "First", start_game_definition, save_directory;
 bool save_available = false;
 unsigned buttons = 0, buttons2 = 0, frames = 0, polls = 0, audio_frames = 0, messages = 0, shutdowns = 0, nonzero_audio = 0;
-std::array<int16_t, 2> axes{};
+std::array<int16_t, 2> axes{}, horizontal_axes{};
 std::array<bool, RETROK_LAST> keys{};
 std::vector<unsigned char> frame;
 std::vector<retro_input_descriptor> descriptors;
@@ -109,13 +110,16 @@ bool env(unsigned cmd, void* data) {
     }
     if (cmd == RETRO_ENVIRONMENT_GET_VARIABLE) {
         auto* variable = static_cast<retro_variable*>(data);
-        if (std::strcmp(variable->key, "colortvgame_generate_files") == 0) variable->value = generate_value.c_str();
+        if (std::strcmp(variable->key, "colortvgame_analog_sensitivity") == 0 && !analog_sensitivity_value.empty()) variable->value = analog_sensitivity_value.c_str();
+        else if (std::strcmp(variable->key, "colortvgame_dpad_sensitivity") == 0 && !digital_sensitivity_value.empty()) variable->value = digital_sensitivity_value.c_str();
+        else if (std::strcmp(variable->key, "colortvgame_generate_files") == 0) variable->value = generate_value.c_str();
         else if (std::strcmp(variable->key, "colortvgame_demo_sounds") == 0 && !demo_sounds_value.empty()) variable->value = demo_sounds_value.c_str();
         else if (std::strcmp(variable->key, "colortvgame_stereo") == 0 && !stereo_value.empty()) variable->value = stereo_value.c_str();
         else if (std::strcmp(variable->key, "colortvgame_direct_launch_lock") == 0 && !direct_launch_lock_value.empty()) variable->value = direct_launch_lock_value.c_str();
         else if (std::strcmp(variable->key, "colortvgame_shooting_fire_sound") == 0 && !shooting_fire_sound_value.empty()) variable->value = shooting_fire_sound_value.c_str();
         else if (std::strcmp(variable->key, "colortvgame_rebound") == 0 && !rebound_value.empty()) variable->value = rebound_value.c_str();
         else if (std::strcmp(variable->key, "colortvgame_vibration") == 0 && !vibration_value.empty()) variable->value = vibration_value.c_str();
+        else if (std::strcmp(variable->key, "colortvgame_original_features") == 0 && !original_features_value.empty()) variable->value = original_features_value.c_str();
         else if (std::strcmp(variable->key, "colortvgame_anti_stalemate") == 0 && !anti_stalemate_value.empty()) variable->value = anti_stalemate_value.c_str();
         else if (std::strcmp(variable->key, "colortvgame_color") == 0 && !color_value.empty()) variable->value = color_value.c_str();
         else if (std::strcmp(variable->key, "colortvgame_rf_filter") == 0 && !rf_filter_value.empty()) variable->value = rf_filter_value.c_str();
@@ -168,7 +172,10 @@ void poll() { ++polls; }
 int16_t input(unsigned port, unsigned device, unsigned index, unsigned id) {
     if (port >= 2) return 0;
     if (device == RETRO_DEVICE_KEYBOARD) return port == 0 && id < keys.size() && keys[id];
-    if (device == RETRO_DEVICE_ANALOG) return index == RETRO_DEVICE_INDEX_ANALOG_LEFT && id == RETRO_DEVICE_ID_ANALOG_Y ? axes[port] : 0;
+    if (device == RETRO_DEVICE_ANALOG && index == RETRO_DEVICE_INDEX_ANALOG_LEFT) {
+        if (id == RETRO_DEVICE_ID_ANALOG_Y) return axes[port];
+        if (id == RETRO_DEVICE_ID_ANALOG_X) return horizontal_axes[port];
+    }
     return index == 0 && device == RETRO_DEVICE_JOYPAD && id < 32 && ((port == 0 ? buttons : buttons2) & (1u << id)) ? 1 : 0;
 }
 size_t audio(const int16_t* data, size_t n) {

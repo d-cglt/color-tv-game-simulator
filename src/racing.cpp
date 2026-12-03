@@ -1,4 +1,5 @@
 #include "racing.h"
+#include "analog_motion.h"
 #include <algorithm>
 #include <limits>
 #include <vector>
@@ -134,7 +135,7 @@ void Racing::reset() {
         state_.player2.x = left + (state_.road.x + state_.road.width - left - state_.player2.width) / 2;
         state_.selected_speed = high_gear_speed_;
     }
-    steering_remainder_ = steering_remainder2_ = 0;
+    steering_remainder_ = steering_remainder2_ = digital_remainder_ = digital_remainder2_ = 0;
     state_.traffic[0] = {{opponent_x(), racing_opponent_gap_offset, traffic_width, traffic_height}, false};
     arrange_extra_traffic();
     if (two_players_) {
@@ -166,7 +167,7 @@ void Racing::set_narrow(bool enabled) {
             randomize_paths();
         }
     }
-    steering_remainder_ = 0;
+    steering_remainder_ = digital_remainder_ = 0;
 }
 
 void Racing::set_two_players(bool enabled) {
@@ -340,27 +341,29 @@ void Racing::step_preview(RacingInput input, RacingInput player2) {
 void Racing::steer(RacingInput input, bool second) {
     auto& player = second ? state_.player2 : state_.player;
     auto& steering_remainder = second ? steering_remainder2_ : steering_remainder_;
+    auto& digital_remainder = second ? digital_remainder2_ : digital_remainder_;
     const int divider = racing_x(racing_center_column) + racing_cell_width;
     const int left = second ? racing_x(racing_center_column) : state_.road.x;
     const int right = two_players_ ? (second ? state_.road.x + state_.road.width : divider) - player.width : player_right(state_);
     constexpr int steering_speed = 6;
     if (input.analog) {
+        digital_remainder = 0;
         constexpr int deadzone = 8192, range = 32767 - deadzone;
         const int steering = std::clamp(input.steering, -32767, 32767);
         if (steering >= -deadzone && steering <= deadzone) steering_remainder = 0;
         else {
             const int deflection = steering > 0 ? steering - deadzone : steering + deadzone;
-            steering_remainder += deflection * steering_speed;
-            const int movement = steering_remainder / range;
-            steering_remainder %= range;
+            steering_remainder += deflection * steering_speed * input.analog_sensitivity;
+            const int movement = steering_remainder / (range * 100);
+            steering_remainder %= range * 100;
             player.x = std::clamp(player.x + movement, left, right);
             if ((player.x == left && deflection < 0) || (player.x == right && deflection > 0))
                 steering_remainder = 0;
         }
     } else {
         steering_remainder = 0;
-        player.x = std::clamp(player.x + (static_cast<int>(input.right) -
-                                          static_cast<int>(input.left)) * steering_speed, left, right);
+        player.x = std::clamp(player.x + digital_motion(static_cast<int>(input.right) -
+                                          static_cast<int>(input.left), steering_speed, input.digital_sensitivity, digital_remainder), left, right);
     }
 }
 
@@ -402,6 +405,7 @@ unsigned Racing::step(RacingInput input, RacingInput player2) {
     const bool wall2 = two_players_ && state_.wall_crash && wall_overlap(state_, state_.player2, true);
     const int previous_offset = wiggle_offset_, previous_offset2 = wiggle_offset2_;
     remove_wiggle();
+    const int previous_x = state_.player.x, previous_x2 = state_.player2.x;
     if (starting_grace || !wall1) steer(input);
     if (two_players_ && (starting_grace || !wall2)) steer(player2, true);
 
@@ -450,6 +454,7 @@ unsigned Racing::step(RacingInput input, RacingInput player2) {
             // Recovery overrides steering until the car clears the wall.
             player.x += direction;
             (second ? steering_remainder2_ : steering_remainder_) = 0;
+            (second ? digital_remainder2_ : digital_remainder_) = 0;
         }
     };
     if (state_.wall_crash && !starting_grace) {
@@ -462,7 +467,14 @@ unsigned Racing::step(RacingInput input, RacingInput player2) {
     for (unsigned i = 0; i < count; ++i) {
         auto& car = traffic[i];
         car.rect.y += static_cast<int>(distance);
-        if (!starting_grace && car_collision_ && !car.collided && !invulnerable(second) && overlaps(player, car.rect)) {
+        RacingRect swept = player;
+        const int start_x = second ? previous_x2 : previous_x;
+        const auto& controls = second ? player2 : input;
+        if ((controls.analog ? controls.analog_sensitivity : controls.digital_sensitivity) > 100) {
+            swept.x = std::min(start_x, player.x);
+            swept.width += std::abs(player.x - start_x);
+        }
+        if (!starting_grace && car_collision_ && !car.collided && !invulnerable(second) && overlaps(swept, car.rect)) {
             car.collided = true;
             crash(second, collisions, section_collided);
         }

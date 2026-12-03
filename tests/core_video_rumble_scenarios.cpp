@@ -1,4 +1,5 @@
 #include "core_test_harness.h"
+#include "block_kuzushi.h"
 
 #include <algorithm>
 
@@ -303,6 +304,60 @@ int video_rumble_scenarios(ContentContext& context) {
     for (int i = 0; i < 500; ++i) retro_run();
     CHECK(rumble_calls.empty());
     retro_unload_game(); retro_deinit();
+
+    // Follow the live ball with a separate mechanics model; only its paddle hit
+    // may trigger a pulse, never the opening serve, wall, bricks or preview.
+    for (int scenario = 0; scenario < 7; ++scenario) {
+        bytes[4] = 16; buttons = buttons2 = 0; keys.fill(false); axes = {{0, 0}};
+        rumble_available = scenario != 3; rumble_accept = scenario != 4;
+        vibration_value = scenario == 0 ? "" : scenario == 5 ? "Off" : "On";
+        original_features_value = scenario == 2 ? "On" : "Off";
+        rumble_calls.clear(); retro_init(); retro_set_controller_port_device(0, RETRO_DEVICE_JOYPAD);
+        CHECK(retro_load_game(&game));
+        for (int i = 0; i < 500; ++i) retro_run();
+        CHECK(rumble_calls.empty());
+        press_racing(RETRO_DEVICE_ID_JOYPAD_START);
+        ctg::BlockKuzushi model;
+        buttons = 1u << RETRO_DEVICE_ID_JOYPAD_A; retro_run();
+        CHECK(!model.step(0, true)); CHECK(rumble_calls.empty());
+        bool hit = false;
+        for (int i = 0; i < 1000 && !hit; ++i) {
+            const auto& s = model.state();
+            const int delta = s.ball_x + ctg::block_ball_width / 2 - (s.paddle_x + ctg::block_paddle_width / 2);
+            const int direction = (delta > 2) - (delta < -2);
+            buttons = direction < 0 ? 1u << RETRO_DEVICE_ID_JOYPAD_LEFT : direction > 0 ? 1u << RETRO_DEVICE_ID_JOYPAD_RIGHT : 0;
+            hit = model.step(direction, false);
+            rumble_calls.clear(); retro_run();
+            if (hit && (scenario == 1 || scenario == 4 || scenario == 6)) {
+                CHECK(rumble_calls.size() == 1);
+                CHECK(rumble_calls[0].port == 0 && rumble_calls[0].effect == RETRO_RUMBLE_STRONG && rumble_calls[0].strength == 0x8000);
+            } else CHECK(rumble_calls.empty());
+        }
+        CHECK(hit);
+        buttons = 0; rumble_calls.clear();
+        if (scenario == 6) {
+            buttons = 1u << RETRO_DEVICE_ID_JOYPAD_START; retro_run();
+            CHECK(rumble_calls.size() == 1 && rumble_calls[0].port == 0 && rumble_calls[0].strength == 0);
+            rumble_calls.clear(); buttons = 0;
+            for (int i = 0; i < 20; ++i) retro_run();
+            CHECK(rumble_calls.empty());
+            retro_unload_game(); retro_deinit();
+            continue;
+        }
+        for (int i = 0; i < 7; ++i) {
+            retro_run();
+            if (scenario == 1 || scenario == 4) {
+                CHECK(rumble_calls.size() == (i < 5 ? 0u : 1u));
+                if (i >= 5) CHECK(rumble_calls[0].strength == 0);
+            } else CHECK(rumble_calls.empty());
+        }
+        buttons = 1u << RETRO_DEVICE_ID_JOYPAD_START; retro_run();
+        rumble_calls.clear(); buttons = 0;
+        for (int i = 0; i < 20; ++i) retro_run();
+        CHECK(rumble_calls.empty());
+        retro_unload_game(); retro_deinit();
+    }
+    original_features_value.clear(); rumble_available = true; rumble_accept = true;
 
     // Starting each ball game and completing its initial automatic serve is silent
     // on both controllers, before the first ball movement or paddle collision.

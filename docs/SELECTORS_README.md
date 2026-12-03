@@ -21,4 +21,4 @@ cmake -S . -B build
 cmake --build build --config Release --target package_selectors
 ```
 
-The result is `build/colortvgame-selectors.zip`. For the planned 0.2.2 release, the candidate asset is `colortvgame-0.2.2-selectors.zip`; verify it contains IDs 0–16 before publication. This command does not publish a release. The target builds the same generator used by the core, then writes a ZIP with fixed entry order and metadata. It replaces the output only after successful packaging. Run `ctest --test-dir build -C Release --output-on-failure` after building all targets to run the test suite.
+The result is `build/colortvgame-selectors.zip`. For the draft 0.2.3 release, the candidate asset is `colortvgame-0.2.3-selectors.zip`; verify it contains IDs 0–16 before publication. This command does not publish a release. The target builds the same generator used by the core, then writes a ZIP with fixed entry order and metadata. It replaces the output only after successful packaging. Run `ctest --test-dir build -C Release --output-on-failure` after building all targets to run the test suite.

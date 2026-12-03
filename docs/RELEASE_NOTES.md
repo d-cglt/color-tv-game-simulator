@@ -2,6 +2,23 @@
 
 Newest first. The 0.2.1 entry was revised to match the player-oriented release notes; other historical entries retain their recorded wording. References to draft or unpublished status are historical and do not establish current release availability.
 
+## 0.2.3 release notes — draft
+
+These notes describe the current changes since `v0.2.2` and are prepared for user review, not publication.
+
+### Changes since 0.2.2
+
+- **Block Kuzushi:** Ball speed rises with brick color: green 100%, orange/yellow 150%, and red 200%, retaining the highest level until ball loss. Ceiling contact shrinks the paddle to half width. After a center return, or any small-paddle return, press the serve button to feint with a slower, flatter trajectory until the next return or loss.
+- **Block controls and feedback:** The paddle can travel partly beyond the playfield edges; stick movement is proportional, and optional vibration signals paddle hits. Paddle returns now go left or right according to the half struck; ball movement checks interleave horizontal and vertical steps to reduce false corner hits.
+- **Sensitivity:** Independent analog and D-pad gameplay sensitivity options range from 25% to 400% in 5% steps, defaulting to 100%. They apply live to human controls in rally games, Shooting, Racing and Block Kuzushi. Above 100%, conservative collision checks can register contacts along a movement path without precise time-of-impact matching.
+- **Frontend controls:** A new Input category groups vibration and sensitivity options where supported. Racing keyboard steering now requires frontend mapping to RetroPad directions. Rebound behavior applies to rally games and previews, not Block Kuzushi.
+
+### Compatibility and validation
+
+The user reports that the development build playtests OK in RetroArch, including the revised speeds, small paddle, feint and sensitivity. The user also reports playtesting the subsequent ball collision-stepping correction. A fresh Linux x86-64 Release build passed all 25 CTest tests. The local Linux and selector candidate archives were inspected; the packaged core matches the tested build and the selector archive contains IDs 0–16. These checks do not validate the packages in a real frontend or establish original-hardware fidelity. Cross-platform CI and CI artifact validation remain pending; this release has not been published.
+
+Block behavior remains provisional, including speed levels, small-paddle persistence and feint timing and trajectory; other Block modes, the safety row and stage-dependent rebound angles are not implemented. XRGB8888 frontend support is required; save states and rewind are unsupported.
+
 ## 0.2.2 release notes — draft
 
 These notes describe the 0.2.2 release candidate; the release is not yet published.

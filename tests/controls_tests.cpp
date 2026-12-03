@@ -30,15 +30,15 @@ int descriptor_tests() {
         {0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_A, "Confirm/Fire"},
         {0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_B, "Menu back"},
         {0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_START, "Pause / resume"},
-        {0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_Y, "Fire (Shooting)"},
+        {0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_Y, "Fire/serve (Shooting/Block)"},
         {0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_UP, "P1 paddle/aim up"},
         {0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_DOWN, "P1 paddle/aim down"},
-        {0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_LEFT, "P1 steer left"},
-        {0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_RIGHT, "P1 steer right"},
+        {0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_LEFT, "P1 steer/paddle left"},
+        {0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_RIGHT, "P1 steer/paddle right"},
         {0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_L2, "Low gear (Racing 1P)"},
         {0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_R2, "High gear (Racing 1P)"},
         {0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_Y, "P1 paddle/aim"},
-        {0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_X, "P1 steering"},
+        {0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_X, "P1 steering/paddle"},
         {1, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_UP, "P2 paddle/manual target up"},
         {1, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_DOWN, "P2 paddle/manual target down"},
         {1, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_LEFT, "P2 steer left"},
@@ -143,10 +143,10 @@ int block_controls_tests() {
     controls.set_input_state(input);
     values.clear();
     CHECK(controls.block_direction() == 0);
-    axis(0, RETRO_DEVICE_ID_ANALOG_X, 8192); CHECK(controls.block_direction() == 0);
+    axis(0, RETRO_DEVICE_ID_ANALOG_X, 8192); CHECK(controls.block_direction() == 0 && controls.block_axis() == 0);
     axis(0, RETRO_DEVICE_ID_ANALOG_X, -8193); CHECK(controls.block_direction() == -1);
-    pad(0, RETRO_DEVICE_ID_JOYPAD_RIGHT); CHECK(controls.block_direction() == 1);
-    key(RETROK_LEFT); CHECK(controls.block_direction() == -1);
+    pad(0, RETRO_DEVICE_ID_JOYPAD_RIGHT); CHECK(controls.block_direction() == 1 && controls.block_axis() == -8193);
+    key(RETROK_LEFT); CHECK(controls.block_direction() == -1 && controls.block_axis() == 0);
     values.clear(); controls.set_enabled(0, false);
     pad(0, RETRO_DEVICE_ID_JOYPAD_RIGHT); CHECK(controls.block_direction() == 0);
     key(RETROK_RIGHT); CHECK(controls.block_direction() == 1);

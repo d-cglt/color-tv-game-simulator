@@ -91,6 +91,21 @@ bool same(const ctg::Demo& demo, const Original& original) {
 }
 
 int main() {
+    // The preview AI can follow wall-adjacent balls into the extended paddle range.
+    for (int direction : {-1, 1}) {
+        ctg::Demo demo;
+        demo.step(16, false, true);
+        auto& s = const_cast<ctg::BlockKuzushiState&>(demo.block.state());
+        s.ball_x = s.paddle_x + 9; s.ball_y = ctg::block_paddle_y - ctg::block_ball_height;
+        demo.step(16, false, true); // End the opening flight.
+        s.ball_x = direction < 0 ? ctg::block_field_left : ctg::block_field_left + ctg::block_field_width - ctg::block_ball_width;
+        s.ball_y = 150; s.ball_vx = s.ball_vy = 0;
+        for (int i = 0; i < 100; ++i) demo.step(16, false, true);
+        CHECK(direction < 0 ? s.paddle_x < ctg::block_field_left : s.paddle_x > ctg::block_field_left + ctg::block_field_width - ctg::block_paddle_width);
+        s.ball_y = ctg::block_paddle_y - ctg::block_ball_height; s.ball_vy = 1;
+        demo.step(16, false, true);
+        CHECK(s.ball_vy < 0);
+    }
     {
         ctg::Demo demo;
         ctg::DemoOptions options;

@@ -2,6 +2,7 @@
 #include <cstdio>
 #include <cstring>
 #include <limits>
+#include <string>
 #include <vector>
 
 #define CHECK(x) do { if (!(x)) { std::fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #x); return false; } } while (0)
@@ -33,7 +34,7 @@ const Expected expected[] = {
      {"Off", "On"}, "Off", "Vibration; Off|On"},
     {"colortvgame_original_features", "Original features mode", "Restrict features to original consoles.",
      {"Off", "On"}, "Off", "Original features mode; Off|On"},
-    {"colortvgame_rebound", "Rebound behavior", "Choose the approximate paddle rebound model.",
+    {"colortvgame_rebound", "Rebound behavior", "Choose the approximate paddle rebound model for rally games and previews; does not affect Block Kuzushi.",
      {"Hit position", "Paddle movement"}, "Hit position", "Rebound behavior; Hit position|Paddle movement"},
     {"colortvgame_anti_stalemate", "Anti-stalemate",
      "Add a small vertical angle on the 3rd consecutive horizontal rebound.",
@@ -47,10 +48,12 @@ const Expected expected[] = {
      "Demo game rotation; Random every 15 seconds|Off|Every 15 seconds"},
     {"colortvgame_generate_files", "Generate game files",
      "Generate CTG game files in system/Nintendo Color TV-Game. Files can be moved and used like ROMs. Select Generate, then resume the core.",
-     {"Ready", "Generate"}, "Ready", "Generate game files; Ready|Generate"}
+     {"Ready", "Generate"}, "Ready", "Generate game files; Ready|Generate"},
+    {"colortvgame_analog_sensitivity", "Analog sensitivity", "Adjust gameplay analog movement speed.", {}, "100%", nullptr},
+    {"colortvgame_dpad_sensitivity", "D-pad sensitivity", "Adjust gameplay digital movement speed.", {}, "100%", nullptr}
 };
 constexpr unsigned option_count = sizeof(expected) / sizeof(expected[0]);
-static_assert(option_count == 14, "Golden option count");
+static_assert(option_count == 16, "Golden option count");
 bool equal(const char* actual, const char* golden) {
     return actual && std::strcmp(actual, golden) == 0;
 }
@@ -91,7 +94,10 @@ bool modern(const Definition* definitions) {
         CHECK(equal(d.info, e.description));
         CHECK(equal(d.default_value, e.default_value));
         for (unsigned j = 0; j < RETRO_NUM_CORE_OPTION_VALUES_MAX; ++j) {
-            if (j < e.values.size()) CHECK(equal(d.values[j].value, e.values[j]));
+            if (i >= option_count - 2 && j < 76) {
+                const std::string value = std::to_string(25 + j * 5) + "%";
+                CHECK(equal(d.values[j].value, value.c_str()));
+            } else if (j < e.values.size()) CHECK(equal(d.values[j].value, e.values[j]));
             else CHECK(d.values[j].value == nullptr);
             CHECK(d.values[j].label == nullptr);
         }
@@ -107,7 +113,12 @@ bool validate(const Registration& registration) {
         const auto* variables = static_cast<const retro_variable*>(registration.data);
         for (unsigned i = 0; i < option_count; ++i) {
             CHECK(equal(variables[i].key, expected[i].key));
-            CHECK(equal(variables[i].value, expected[i].legacy));
+            if (i < option_count - 2) CHECK(equal(variables[i].value, expected[i].legacy));
+            else {
+                std::string legacy = std::string(expected[i].label) + "; 100%";
+                for (int value = 25; value <= 400; value += 5) if (value != 100) legacy += "|" + std::to_string(value) + "%";
+                CHECK(equal(variables[i].value, legacy.c_str()));
+            }
         }
         CHECK(variables[option_count].key == nullptr && variables[option_count].value == nullptr);
     } else if (registration.command == RETRO_ENVIRONMENT_SET_CORE_OPTIONS) {
@@ -116,18 +127,18 @@ bool validate(const Registration& registration) {
         CHECK(registration.command == RETRO_ENVIRONMENT_SET_CORE_OPTIONS_V2);
         const auto* options = static_cast<const retro_core_options_v2*>(registration.data);
         CHECK(options->categories);
-        const char* keys[] = {"video", "audio", "gameplay"};
-        const char* labels[] = {"Video", "Audio", "Gameplay"};
-        for (unsigned i = 0; i < 3; ++i) {
+        const char* keys[] = {"video", "audio", "controls", "gameplay"};
+        const char* labels[] = {"Video", "Audio", "Input", "Gameplay"};
+        for (unsigned i = 0; i < 4; ++i) {
             CHECK(equal(options->categories[i].key, keys[i]));
             CHECK(equal(options->categories[i].desc, labels[i]));
             CHECK(options->categories[i].info == nullptr);
         }
-        CHECK(options->categories[3].key == nullptr && options->categories[3].desc == nullptr &&
-              options->categories[3].info == nullptr);
+        CHECK(options->categories[4].key == nullptr && options->categories[4].desc == nullptr &&
+              options->categories[4].info == nullptr);
         CHECK(modern(options->definitions));
         const char* categories[] = {"video", "video", "video", "audio", "audio", "audio",
-                                    "gameplay", "gameplay", "gameplay", "gameplay", nullptr, nullptr, nullptr, nullptr, nullptr};
+                                    "controls", "gameplay", "gameplay", "gameplay", nullptr, nullptr, nullptr, nullptr, "controls", "controls", nullptr};
         for (unsigned i = 0; i <= option_count; ++i) {
             const auto& d = options->definitions[i];
             CHECK(d.desc_categorized == nullptr && d.info_categorized == nullptr);

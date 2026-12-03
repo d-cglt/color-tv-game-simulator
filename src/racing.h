@@ -83,6 +83,7 @@ struct RacingInput {
     bool select_high_speed = false;
     bool select_low_speed = false;
     bool recovering = false;
+    int analog_sensitivity = 100, digital_sensitivity = 100;
 };
 
 enum RacingEvent : unsigned {
@@ -106,6 +107,7 @@ public:
 
     Racing() { reset(); }
     void reset();
+    void reset_input(unsigned port) { if (port == 0) steering_remainder_ = digital_remainder_ = 0; else if (port == 1) steering_remainder2_ = digital_remainder2_ = 0; }
     // Configuration persists across reset; enabling does not reopen a finished game.
     void set_endless(bool enabled) { endless_ = enabled; }
     void set_car_collision(bool enabled) { car_collision_ = enabled; }
@@ -159,5 +161,6 @@ private:
     int wiggle_offset_ = 0, wiggle_offset2_ = 0;
     unsigned wiggle_frame_ = 0, wiggle_frame2_ = 0;
     int steering_remainder_ = 0, steering_remainder2_ = 0;
+    int digital_remainder_ = 0, digital_remainder2_ = 0;
 };
 }

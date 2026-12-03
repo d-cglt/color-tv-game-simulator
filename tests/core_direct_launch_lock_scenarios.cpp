@@ -23,7 +23,7 @@ int direct_launch_lock_scenarios(ContentContext& context) {
         bytes[4] = static_cast<unsigned char>(id);
         buttons = 0; CHECK(retro_load_game(&game)); retro_run();
         CHECK(has_descriptor(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_A, "Confirm/Fire"));
-        CHECK(has_descriptor(0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_X, "P1 steering"));
+        CHECK(has_descriptor(0, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_X, "P1 steering/paddle"));
         CHECK(has_descriptor(1, RETRO_DEVICE_ANALOG, RETRO_DEVICE_INDEX_ANALOG_LEFT, RETRO_DEVICE_ID_ANALOG_Y, "P2 paddle/manual target"));
         CHECK(has_descriptor(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_L2, "Low gear (Racing 1P)"));
         CHECK(has_descriptor(0, RETRO_DEVICE_JOYPAD, 0, RETRO_DEVICE_ID_JOYPAD_R2, "High gear (Racing 1P)"));

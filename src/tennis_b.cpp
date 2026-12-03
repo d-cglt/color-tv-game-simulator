@@ -63,6 +63,7 @@ void TennisB::reset() {
     state_ = {};
     paddle_displacement_ = {};
     analog_remainder_ = {};
+    digital_remainder_ = {};
     ice_velocity_ = {};
     ice_remainder_ = {};
     state_.ice_hockey = ice_hockey;
@@ -120,6 +121,7 @@ int TennisB::paddle_visible_bottom(int owner) const {
 unsigned TennisB::step(TennisInput input) {
     if (state_.winner != -1) return sound_none;
     const int controls[] = {input.left, input.right};
+    const auto previous_paddles = state_.paddle_y;
     for (int i = 0; i < 2; ++i) {
         const int direction = (controls[i] > 0) - (controls[i] < 0);
         const int previous_y = state_.paddle_y[i];
@@ -131,16 +133,19 @@ unsigned TennisB::step(TennisInput input) {
                 const int magnitude = std::max(0, std::abs(axis) - 8192);
                 target = (axis < 0 ? -1 : 1) * magnitude * (paddle_speed * 2 * 256) / (32767 - 8192);
             }
+            if (input.human[i]) target = target * (input.analog[i] ? input.analog_sensitivity : input.digital_sensitivity) / 100;
             ice_velocity_[i] += (target - ice_velocity_[i]) / (target ? 4 : 8);
             if (!target && std::abs(ice_velocity_[i]) < 4) ice_velocity_[i] = 0;
             ice_remainder_[i] += ice_velocity_[i];
             movement = ice_remainder_[i] / 256;
             ice_remainder_[i] %= 256;
-        } else if (input.human[i] && input.analog[i])
-            movement = analog_motion(input.analog[i], paddle_speed * 2, analog_remainder_[i]);
-        else {
+        } else if (input.human[i] && input.analog[i]) {
+            digital_remainder_[i] = 0;
+            movement = analog_motion(input.analog[i], paddle_speed * 2, analog_remainder_[i], input.analog_sensitivity);
+        } else {
             analog_remainder_[i] = 0;
-            movement = direction * paddle_speed * (input.human[i] ? 2 : 1);
+            movement = input.human[i] ? digital_motion(direction, paddle_speed * 2, input.digital_sensitivity, digital_remainder_[i])
+                                      : direction * paddle_speed;
         }
         state_.paddle_y[i] = std::clamp(state_.paddle_y[i] + movement, paddle_min(i), paddle_max(i));
         if ((state_.paddle_y[i] == paddle_min(i) && input.analog[i] < 0) ||
@@ -151,6 +156,23 @@ unsigned TennisB::step(TennisInput input) {
         const int displacement = state_.paddle_y[i] - previous_y;
         if (displacement != 0) paddle_displacement_[i] = displacement;
     }
+
+    const auto needs_sweep = [&](int owner) {
+        const int sensitivity = input.analog[owner] ? input.analog_sensitivity : input.digital_sensitivity;
+        // Ice can retain high-speed momentum after the controlling input is released or changed.
+        const bool fast_ice = state_.ice_hockey &&
+            (std::abs(state_.paddle_y[owner] - previous_paddles[owner]) > paddle_speed * 2 ||
+             std::abs(ice_velocity_[owner]) > paddle_speed * 2 * 256);
+        return input.human[owner] && (sensitivity > 100 || fast_ice);
+    };
+    const auto swept_top = [&](int owner) {
+        const int top = paddle_visible_top(owner);
+        return needs_sweep(owner) ? std::max(field_top, std::min(top, hockey_y(previous_paddles[owner]) - paddle_pixels(owner) / 2)) : top;
+    };
+    const auto swept_bottom = [&](int owner) {
+        const int bottom = paddle_visible_bottom(owner);
+        return needs_sweep(owner) ? std::min(field_bottom, std::max(bottom, hockey_y(previous_paddles[owner]) + paddle_pixels(owner) / 2)) : bottom;
+    };
 
     if (state_.serve_wait) {
         horizontal_rebounds_ = 0;
@@ -333,8 +355,8 @@ unsigned TennisB::step(TennisInput input) {
             const int face = hockey_paddle_face(paddle_x, state_.ball_vx > 0);
             const bool crosses = state_.ball_vx > 0 ? old_x < face && state_.ball_x >= face
                                                     : state_.ball_vx < 0 && old_x > face && state_.ball_x <= face;
-            const int top = paddle_visible_top(owner);
-            const int bottom = paddle_visible_bottom(owner);
+            const int top = swept_top(owner);
+            const int bottom = swept_bottom(owner);
             const int ball_y = hockey_y(state_.ball_y);
             if (crosses && ball_y + 3 > top && ball_y - 2 < bottom) {
                 // The swapped inner paddles face the opposing goal; their backs face center.
@@ -359,7 +381,7 @@ unsigned TennisB::step(TennisInput input) {
             const bool crosses = i == 0 ? state_.ball_vx < 0 && old_x >= face && state_.ball_x <= face
                                         : state_.ball_vx > 0 && old_x <= face && state_.ball_x >= face;
             const int offset = state_.ball_y - state_.paddle_y[i];
-            const bool overlaps = hockey_y(state_.ball_y) + 3 > paddle_visible_top(i) && hockey_y(state_.ball_y) - 2 < paddle_visible_bottom(i);
+            const bool overlaps = hockey_y(state_.ball_y) + 3 > swept_top(i) && hockey_y(state_.ball_y) - 2 < swept_bottom(i);
             if (crosses && overlaps) {
                 state_.ball_x = 2 * face - state_.ball_x;
                 state_.ball_vx = -state_.ball_vx;
@@ -377,8 +399,8 @@ unsigned TennisB::step(TennisInput input) {
         const bool crosses = i == 0 ? state_.ball_vx < 0 && old_x >= face && state_.ball_x <= face
                                     : state_.ball_vx > 0 && old_x <= face && state_.ball_x >= face;
         const int offset = state_.ball_y - state_.paddle_y[i];
-        const int top = paddle_visible_top(i);
-        const int bottom = paddle_visible_bottom(i);
+        const int top = swept_top(i);
+        const int bottom = swept_bottom(i);
         const int ball_y = hockey_y(state_.ball_y);
         const bool overlaps = ball_y + 3 > top && ball_y - 2 < bottom;
         if (i == 0 ? old_x > face : old_x < face) paddle_missed_[i] = false;

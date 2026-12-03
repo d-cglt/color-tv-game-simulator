@@ -95,7 +95,7 @@ unsigned Demo::step(unsigned id, bool rebound, bool anti, const DemoOptions& opt
     if (id == 16) {
         if (block.state().finished) block.reset();
         const auto& s = block.state();
-        const int delta = s.ball_x + block_ball_width / 2 - (s.paddle_x + block_paddle_width / 2);
+        const int delta = s.ball_x + block_ball_width / 2 - (s.paddle_x + s.paddle_width / 2);
         block.step((delta > 2) - (delta < -2), s.serving);
     } else if (id == 15) {
         racing.step_preview();

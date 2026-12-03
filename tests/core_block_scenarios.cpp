@@ -37,6 +37,10 @@ int block_scenarios(ContentContext& context) {
     CHECK(pixel(0, 100) == 0xbdaaaa); // Preview exterior remains undimmed outside the menu.
     CHECK(pixel(ctg::block_bank_left, ctg::block_bank_top) == 0xef6157);
     CHECK(pixel(100, 200) == 0x000000);
+    const auto baseline_menu = frame;
+    analog_sensitivity_value = "400%"; digital_sensitivity_value = "25%";
+    retro_run(); CHECK(same_menu(frame, baseline_menu));
+    analog_sensitivity_value.clear(); digital_sensitivity_value.clear();
     // Change the only option from three to five balls and persist it.
     press(RETRO_DEVICE_ID_JOYPAD_DOWN); press(RETRO_DEVICE_ID_JOYPAD_RIGHT);
     const auto five_balls_menu = frame;
@@ -50,6 +54,56 @@ int block_scenarios(ContentContext& context) {
     CHECK(pixel(ctg::block_bank_left, ctg::block_bank_top) == 0xef6157);
     CHECK(pixel(150, ctg::block_paddle_y) == 0xbdaaaa);
     CHECK(pixel(157, ctg::block_paddle_y - ctg::block_ball_height) == 0);
+    // Options are read live; invalid values revert to 100%, independently of the stick.
+    digital_sensitivity_value = "25%"; buttons = 1u << RETRO_DEVICE_ID_JOYPAD_RIGHT;
+    for (int i = 0; i < 4; ++i) retro_run();
+    CHECK(pixel(151, ctg::block_paddle_y) == 0xbdaaaa && pixel(150, ctg::block_paddle_y) == 0);
+    digital_sensitivity_value = "400%"; retro_run();
+    CHECK(pixel(163, ctg::block_paddle_y) == 0xbdaaaa && pixel(162, ctg::block_paddle_y) == 0);
+    digital_sensitivity_value = "401%"; retro_run();
+    CHECK(pixel(166, ctg::block_paddle_y) == 0xbdaaaa && pixel(165, ctg::block_paddle_y) == 0);
+    analog_sensitivity_value = "25%"; horizontal_axes[0] = 32767; buttons = 0;
+    for (int i = 0; i < 4; ++i) retro_run();
+    CHECK(pixel(169, ctg::block_paddle_y) == 0xbdaaaa && pixel(168, ctg::block_paddle_y) == 0);
+    digital_sensitivity_value.clear(); analog_sensitivity_value.clear(); horizontal_axes[0] = 0;
+    retro_reset(); retro_run(); press(RETRO_DEVICE_ID_JOYPAD_START);
+    // Active horizontal analog overrides frontend-generated opposite digital input.
+    horizontal_axes[0] = 32767; buttons = 1u << RETRO_DEVICE_ID_JOYPAD_LEFT; retro_run();
+    CHECK(pixel(151, ctg::block_paddle_y) == 0xbdaaaa && pixel(148, ctg::block_paddle_y) == 0);
+    horizontal_axes[0] = 12288; buttons = 0; retro_run();
+    retro_set_controller_port_device(0, RETRO_DEVICE_NONE);
+    retro_set_controller_port_device(0, RETRO_DEVICE_JOYPAD);
+    retro_run(); CHECK(pixel(151, ctg::block_paddle_y) == 0xbdaaaa && pixel(150, ctg::block_paddle_y) == 0);
+    retro_run(); CHECK(pixel(152, ctg::block_paddle_y) == 0xbdaaaa && pixel(151, ctg::block_paddle_y) == 0);
+    horizontal_axes[0] = 0; press(RETRO_DEVICE_ID_JOYPAD_START);
+    const auto analog_paused = frame;
+    horizontal_axes[0] = 32767; for (int i = 0; i < 5; ++i) retro_run();
+    CHECK(frame == analog_paused);
+    horizontal_axes[0] = 0;
+    // Follow the opening ball to a centered return while holding the launch button.
+    retro_reset(); buttons = 0; retro_run(); press(RETRO_DEVICE_ID_JOYPAD_START);
+    ctg::BlockKuzushi feint_model; feint_model.prepare(5);
+    buttons = 1u << RETRO_DEVICE_ID_JOYPAD_A; retro_run(); feint_model.step(0, true);
+    bool centered_return = false;
+    for (int i = 0; i < 400 && !centered_return; ++i) {
+        const auto& s = feint_model.state();
+        const int delta = s.ball_x + ctg::block_ball_width / 2 - (s.paddle_x + ctg::block_paddle_width / 2);
+        const int direction = (delta > 1) - (delta < -1);
+        buttons = (1u << RETRO_DEVICE_ID_JOYPAD_A) | (direction < 0 ? 1u << RETRO_DEVICE_ID_JOYPAD_LEFT : direction > 0 ? 1u << RETRO_DEVICE_ID_JOYPAD_RIGHT : 0);
+        centered_return = feint_model.step(direction, false); retro_run();
+    }
+    CHECK(centered_return);
+    buttons = 1u << RETRO_DEVICE_ID_JOYPAD_A;
+    for (int i = 0; i < 4; ++i) { feint_model.step(0, false); retro_run(); }
+    CHECK(pixel(feint_model.state().ball_x, feint_model.state().ball_y) == 0xbdaaaa);
+    // A new press triggers the feint; pausing freezes it.
+    buttons |= 1u << RETRO_DEVICE_ID_JOYPAD_Y; feint_model.step(0, true); retro_run();
+    CHECK(pixel(feint_model.state().ball_x, feint_model.state().ball_y) == 0xbdaaaa);
+    buttons = 0; feint_model.step(0, false); press(RETRO_DEVICE_ID_JOYPAD_START); const auto feint_paused = frame;
+    for (int i = 0; i < 5; ++i) retro_run(); CHECK(frame == feint_paused);
+    press(RETRO_DEVICE_ID_JOYPAD_START); feint_model.step(0, false); retro_run();
+    CHECK(pixel(feint_model.state().ball_x, feint_model.state().ball_y) == 0xbdaaaa);
+    retro_reset(); buttons = 0; retro_run(); press(RETRO_DEVICE_ID_JOYPAD_START);
     press(RETRO_DEVICE_ID_JOYPAD_RIGHT);
     CHECK(pixel(153, ctg::block_paddle_y) == 0xbdaaaa && pixel(150, ctg::block_paddle_y) == 0);
     press(RETRO_DEVICE_ID_JOYPAD_A);

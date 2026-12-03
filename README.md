@@ -49,7 +49,7 @@ The **Lock direct-launched game** core option is Off by default. When On for a d
 
 ## Analog controls
 
-In rally games, both players' left-stick vertical deflection controls paddle speed; in Shooting it controls P1 aim and the P2 manual target. The inclusive 8192 deadzone stops movement, and speed rises proportionally to full digital speed at maximum deflection. Fractional movement accumulates for smooth slow control. An active stick takes precedence over RetroPad directions (including frontend analog-to-digital mappings); center it to use the D-pad at full speed. Shooting's direct W/S keys override the stick. Paddle and shooter bounds still apply; the manual target wraps as before. AI, demos, automatic targets and menu navigation are unchanged. See [controls](docs/LIBRETRO_CORE.md#controls) for the full mapping.
+In rally games, both players' left-stick vertical deflection controls paddle speed; in Shooting it controls P1 aim and the P2 manual target. Racing and Block Kuzushi use the horizontal axis. The inclusive 8192 deadzone stops movement; outside it, speed rises proportionally with deflection. The frontend core options **Input → Analog sensitivity** and **D-pad sensitivity** independently set gameplay movement to 25%–400% in 5% steps (default 100%). At equal settings, a fully deflected stick matches digital speed. Fractional movement accumulates across frames. Active analog takes precedence over RetroPad directions (including frontend analog-to-digital mappings). Direct Shooting W/S and Block Kuzushi Left/Right override the stick and use D-pad sensitivity; frontend-mapped keyboard directions are also digital. Paddle and shooter bounds still apply; the manual target wraps as before. Ice Hockey retains its acceleration and glide. AI, demos, automatic targets and menus are unaffected. Above 100%, conservative swept collision checks can register a contact anywhere along the movement path rather than at a precise time of impact. Options apply live and are saved by the frontend under `colortvgame_analog_sensitivity` and `colortvgame_dpad_sensitivity`; frontend persistence depends on its configuration. See [controls](docs/LIBRETRO_CORE.md#controls).
 
 ## Rally serves
 
@@ -57,7 +57,7 @@ Rally games serve automatically after approximately 2.17 seconds. The first serv
 
 ## Rebound behavior
 
-The **Rebound behavior** core option selects an approximate paddle rebound model for competitive games and their demos. **Hit position** is the default and retains the existing behavior; **Paddle movement** instead uses each player's last actual paddle movement, even after stopping, to select the vertical rebound direction; contact position selects its magnitude. Before a paddle has moved, it falls back to hit-position behavior. Movement history resets when the match is reset. Changes apply during play and previews. The original hardware's behavior is uncertain, so neither model should be considered verified; the movement-based model can also produce long, nearly horizontal rallies.
+The **Rebound behavior** core option selects an approximate paddle rebound model for rally games and their previews, not Block Kuzushi. **Hit position** is the default and retains the existing behavior; **Paddle movement** instead uses each player's last actual paddle movement, even after stopping, to select the vertical rebound direction; contact position selects its magnitude. Before a paddle has moved, it falls back to hit-position behavior. Movement history resets when the match is reset. Changes apply during play and previews. The original hardware's behavior is uncertain, so neither model should be considered verified; the movement-based model can also produce long, nearly horizontal rallies.
 
 ## Vibration
 
@@ -121,13 +121,13 @@ The [build workflow](.github/workflows/build.yml) is configured to build Release
 
 ## Linux release package
 
-See the [draft 0.2.2 release notes](docs/RELEASE_NOTES.md#022-release-notes--draft) for changes and validation limits. The current CMake project version is 0.2.2; this is release preparation, not a claim of publication or independent frontend validation of CI-built artifacts. Build and test a Release configuration, then assemble a candidate package from that exact core:
+See the [draft 0.2.3 release notes](docs/RELEASE_NOTES.md#023-release-notes--draft) for changes and validation limits. The current CMake project version is 0.2.3; this is release preparation, not a claim of publication or independent frontend validation of CI-built artifacts. Build and test a Release configuration, then assemble a candidate package from that exact core:
 
 ```sh
 cmake -S . -B build-release -DCMAKE_BUILD_TYPE=Release
 cmake --build build-release
 ctest --test-dir build-release --output-on-failure
-sh scripts/package-linux.sh build-release/colortvgame_libretro.so build-release/colortvgame-0.2.2-linux.tar.gz
+sh scripts/package-linux.sh build-release/colortvgame_libretro.so build-release/colortvgame-0.2.3-linux.tar.gz
 ```
 
 The archive contains the Color TV-Game Simulator core, project license, vendored libretro header's MIT notice, [game manual](GAME_MANUAL.md), and [end-user instructions](docs/LINUX_RELEASE.md). The script packages the supplied binary as-is; build it on an appropriate Linux target and verify runtime compatibility for distribution. The CMake project version controls the version reported by the core; choose an archive name matching the built binary, since the script does not verify its version or revision. It does not guarantee byte-identical archives or bundle RetroArch, metadata, launchers, or content. CTest assembles and extracts a package, checks its payload and notices, and dynamically loads the packaged core; this is not a substitute for frontend validation.
@@ -149,14 +149,14 @@ The project launchers append `scripts/launcher-input.cfg` for that RetroArch ses
 
 ## Separate selector archive
 
-The planned 0.2.2 release includes a separate, versioned, platform-independent archive of 17 generated `.ctg` selectors for IDs 0–16, named `colortvgame-0.2.2-selectors.zip`. The existing [0.1.5 selector archive](https://github.com/d-cglt/color-tv-game-simulator/releases/download/v0.1.5/colortvgame-0.1.5-selectors.zip) remains compatible for IDs 0–15 but does not include Block Kuzushi. These five-byte files select built-in games; they are not ROMs and require a compatible core. Extract them and use the frontend's **Load Content** after loading the core. ID 15 selects Racing and requires a core with Racing support (0.1.3 or newer); older cores reject it. ID 16 selects Block Kuzushi and requires a core containing that prototype; earlier cores reject it. The core archives and CI artifacts do not include these files. From the repository root, a release maintainer can create the separate archive with:
+The draft 0.2.3 release plans a separate, versioned, platform-independent archive of 17 generated `.ctg` selectors for IDs 0–16, named `colortvgame-0.2.3-selectors.zip`. The existing [0.1.5 selector archive](https://github.com/d-cglt/color-tv-game-simulator/releases/download/v0.1.5/colortvgame-0.1.5-selectors.zip) remains compatible for IDs 0–15 but does not include Block Kuzushi. These five-byte files select built-in games; they are not ROMs and require a compatible core. Extract them and use the frontend's **Load Content** after loading the core. ID 15 selects Racing and requires a core with Racing support (0.1.3 or newer); older cores reject it. ID 16 selects Block Kuzushi and requires a core containing that prototype; earlier cores reject it. The core archives and CI artifacts do not include these files. From the repository root, a release maintainer can create the separate archive with:
 
 ```sh
 cmake -S . -B build
 cmake --build build --config Release --target package_selectors
 ```
 
-This requires Python 3 and produces `build/colortvgame-selectors.zip` with named selectors, usage instructions, the game manual and project license. For the planned 0.2.2 release, copy it to `colortvgame-0.2.2-selectors.zip` as a candidate asset. Check the archive contains exactly IDs 00–16 before publishing; this command does not create or publish a release. Alternatively, generate descriptively named selectors in the frontend as described below.
+This requires Python 3 and produces `build/colortvgame-selectors.zip` with named selectors, usage instructions, the game manual and project license. For the draft 0.2.3 release, copy it to `colortvgame-0.2.3-selectors.zip` as a candidate asset. Check the archive contains exactly IDs 00–16 before publishing; this command does not create or publish a release. Alternatively, generate descriptively named selectors in the frontend as described below.
 
 ## Generate individual game files
 
@@ -188,7 +188,7 @@ If loading fails, check that the frontend accepts XRGB8888 and that the core and
 - [Experimental Linux ARM64 testing](docs/ARM64_TESTING.md) — volunteer checklist and compatibility limitations.
 - [Racing design](docs/RACING_DESIGN.md) — first-playable scope, compatibility and future plans.
 - [Renderer regression tests](docs/RENDERER_TESTS.md) — golden frame hashes and how to maintain them.
-- [Release history](docs/RELEASE_NOTES.md) — planned 0.2.2 changes and historical release notes through 0.1.2.
+- [Release history](docs/RELEASE_NOTES.md) — draft 0.2.3 changes and historical release notes.
 - [Content format](docs/CONTENT_FORMAT.md) — five-byte format and provisional slots.
 - [Core information](docs/CORE_INFO.md) — optional frontend metadata, installation, and validation limits.
 - [Research](docs/RESEARCH.md) — preliminary sources and unresolved evidence and licensing questions.

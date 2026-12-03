@@ -273,12 +273,12 @@ void Renderer::render_block(const BlockKuzushi& game, bool show_score) {
     constexpr std::uint32_t block_ink = 0xbdaaaa;
     rect(0, 0, width, height, block_ink);
     rect(block_field_left, block_field_top, block_field_width, block_field_height - block_field_top, 0x000000);
-    const std::uint32_t colors[] = {0xef6157, 0xef6157, 0xe9bc55, 0xe9bc55, 0x8bd36d, 0x8bd36d};
+    const std::uint32_t colors[] = {0x8bd36d, 0xe9bc55, 0xef6157};
     for (int row = 0; row < block_rows; ++row)
         for (int col = 0; col < block_columns; ++col)
             if (s.bricks[row * block_columns + col])
                 rect(block_bank_left + col * block_brick_pitch, block_bank_top + row * block_row_pitch,
-                     block_brick_width, block_brick_height, colors[row]);
+                     block_brick_width, block_brick_height, colors[static_cast<int>(block_brick_color(row))]);
     if (show_score) {
         const auto digit = [this, block_ink](int x, unsigned value) {
             for (int row = 0; row < 8; ++row)
@@ -296,7 +296,7 @@ void Renderer::render_block(const BlockKuzushi& game, bool show_score) {
         number(block_field_left + 62 * block_cell, s.previous_score);
         digit(block_field_left + 104 * block_cell, s.balls_remaining % 10);
     }
-    rect(s.paddle_x, block_paddle_y, block_paddle_width, block_paddle_height, block_ink);
+    rect(s.paddle_x, block_paddle_y, s.paddle_width, block_paddle_height, block_ink);
     if (!s.serving) rect(s.ball_x, s.ball_y, block_ball_width, block_ball_height, block_ink);
 }
 

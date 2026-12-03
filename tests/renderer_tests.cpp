@@ -526,6 +526,32 @@ int main() {
                 return 1;
             }
         }
+        state.paddle_width = ctg::block_paddle_width / 2;
+        renderer->render_block(game, false);
+        if (pixel(state.paddle_x + state.paddle_width - 1, ctg::block_paddle_y) != 0xbdaaaa ||
+            pixel(state.paddle_x + state.paddle_width, ctg::block_paddle_y) != 0) {
+            std::fprintf(stderr, "Small block paddle rendering mismatch at x=%d: %x %x\n", state.paddle_x,
+                         pixel(state.paddle_x + state.paddle_width - 1, ctg::block_paddle_y),
+                         pixel(state.paddle_x + state.paddle_width, ctg::block_paddle_y));
+            return 1;
+        }
+        state.paddle_width = ctg::block_paddle_width;
+        // End the opening flight before freezing the ball for the travel-limit checks.
+        state.ball_x = state.paddle_x + 9; state.ball_y = ctg::block_paddle_y - ctg::block_ball_height;
+        state.ball_vx = 0; state.ball_vy = 1; game.step(0, false);
+        // At both travel limits, only three paddle pixels contrast with the terrain.
+        state.ball_x = 150; state.ball_y = 150; state.ball_vx = state.ball_vy = 0;
+        for (int direction : {-1, 1}) {
+            for (int i = 0; i < 200; ++i) game.step(direction, false);
+            renderer->render_block(game, false);
+            if (state.paddle_x != (direction < 0 ? ctg::block_paddle_min_x : ctg::block_paddle_max_x)) return 1;
+            for (int x = ctg::block_field_left; x < ctg::block_field_left + ctg::block_field_width; ++x) {
+                const bool paddle = x >= state.paddle_x && x < state.paddle_x + ctg::block_paddle_width;
+                if (pixel(x, ctg::block_paddle_y) != (paddle ? 0xbdaaaau : 0u)) return 1;
+            }
+            if (pixel(ctg::block_field_left - 1, ctg::block_paddle_y) != 0xbdaaaa ||
+                pixel(ctg::block_field_left + ctg::block_field_width, ctg::block_paddle_y) != 0xbdaaaa) return 1;
+        }
         // A lost ball retains its next launch position and velocity, but is not drawn while waiting.
         state.ball_x = 110; state.ball_y = 239; state.ball_vx = 1; state.ball_vy = 2;
         game.step(0, false);

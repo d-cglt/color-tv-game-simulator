@@ -24,13 +24,15 @@ public:
     int paddle_direction(unsigned port) const;
     int shooting_direction(unsigned port) const;
     int block_direction() const;
+    int block_axis() const;
     // Raw active stick deflection; zero inside the deadzone or when disconnected.
     int paddle_axis(unsigned port, bool shooting = false) const;
-    // Port 0 also supports keyboard steering and gear selection; port 1 is steering only.
+    // Port 0 supports gear selection; port 1 is steering only.
     RacingInput racing_input(bool recovering, unsigned port = 0);
     unsigned menu_navigation(int menu, unsigned buttons, unsigned pressed, bool suppress);
     void reset_repeat();
     void reset_racing() { racing_analog_active_.fill(false); }
+    void reset_racing(unsigned port) { if (port < racing_analog_active_.size()) racing_analog_active_[port] = false; }
 
     // Rumble remains the caller's responsibility, including stopping it before a device change.
     void set_device(unsigned port, unsigned device);

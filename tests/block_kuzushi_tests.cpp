@@ -9,17 +9,17 @@ int main() {
     static_assert(block_ball_width == 6 && block_ball_height == 4);
     static_assert(block_brick_width == 14 && block_brick_height == 6 && block_brick_pitch == 18);
     static_assert(block_bank_left == 36 && block_bank_left + 13 * block_brick_pitch + block_brick_width == 284);
-        static_assert(block_bank_top == 42);
+    static_assert(block_bank_top == 42);
     BlockKuzushi game;
     CHECK(game.state().score == 0 && game.state().balls_remaining == 3 && game.state().serving);
     CHECK(game.state().paddle_x == 148 && game.state().ball_x == 157);
     for (bool brick : game.state().bricks) CHECK(brick);
     for (int i = 0; i < 200; ++i) game.step(-1, false);
-    CHECK(game.state().paddle_x == block_field_left);
-    CHECK(game.state().ball_x == block_field_left + 9);
+    CHECK(game.state().paddle_x == 11 && block_paddle_visible_min == 3);
+    CHECK(game.state().ball_x == 20);
     for (int i = 0; i < 200; ++i) game.step(1, false);
-    CHECK(game.state().paddle_x == 264);
-    CHECK(game.state().ball_x == 273);
+    CHECK(game.state().paddle_x == 285);
+    CHECK(game.state().ball_x == 294);
     game.reset(5);
     CHECK(game.state().balls_remaining == 5);
     game.step(0, true);
@@ -34,13 +34,142 @@ int main() {
     game.reset(42);
     CHECK(game.state().balls_remaining == 3);
 
+    // Feints require a center return and a new press during the flight.
+    for (int offset : {-5, -4, 0, 3, 4}) {
+        BlockKuzushi match; match.step(0, true);
+        auto& s = const_cast<BlockKuzushiState&>(match.state());
+        s.ball_x = s.paddle_x + block_paddle_width / 2 + offset - block_ball_width / 2;
+        s.ball_y = block_paddle_y - block_ball_height; s.ball_vx = 0; s.ball_vy = 1;
+        CHECK(match.step(0, false));
+        s.ball_x = 150; s.ball_y = 150; s.ball_vx = 1; s.ball_vy = -2;
+        match.step(0, true);
+        const bool active = offset >= -4 && offset < 4;
+        CHECK(s.ball_x == (active ? 150 : 151));
+        CHECK(s.ball_y == (active ? 149 : 148));
+        for (int i = 0; i < 3; ++i) match.step(0, true);
+        CHECK(s.ball_x == (active ? 153 : 154) && s.ball_y == (active ? 146 : 142));
+    }
+    // Ceiling contact halves the paddle once; any small-paddle hit permits a feint.
+    {
+        BlockKuzushi match; match.step(0, true);
+        auto& s = const_cast<BlockKuzushiState&>(match.state());
+        s.ball_x = s.paddle_x + 9; s.ball_y = block_paddle_y - block_ball_height;
+        s.ball_vx = 0; s.ball_vy = 1; CHECK(match.step(0, false));
+        const int center = s.paddle_x + s.paddle_width / 2;
+        s.ball_x = 150; s.ball_y = block_field_top; s.ball_vx = 0; s.ball_vy = -2;
+        match.step(0, false);
+        CHECK(s.paddle_width == block_paddle_width / 2 && s.paddle_x + s.paddle_width / 2 == center);
+        s.ball_y = block_field_top; s.ball_vy = -2; match.step(0, false);
+        CHECK(s.paddle_width == block_paddle_width / 2);
+        s.ball_x = s.paddle_x - block_ball_width + 1; s.ball_y = block_paddle_y - block_ball_height;
+        s.ball_vx = 0; s.ball_vy = 1; CHECK(match.step(0, false));
+        s.ball_x = 150; s.ball_y = 150; s.ball_vx = 1; s.ball_vy = -2;
+        match.step(0, true); CHECK(s.ball_x == 150 && s.ball_y == 149);
+        s.ball_y = block_field_height - 1; s.ball_vx = 0; s.ball_vy = 4;
+        for (int i = 0; i < 4 && !s.serving; ++i) match.step(0, false);
+        CHECK(s.serving && s.paddle_width == block_paddle_width / 2);
+        match.reset(); CHECK(s.paddle_width == block_paddle_width);
+    }
+    // A feint survives a brick collision; another press before the next return does nothing.
+    {
+        BlockKuzushi a; a.step(0, true);
+        auto& s = const_cast<BlockKuzushiState&>(a.state());
+        s.ball_x = s.paddle_x + 9; s.ball_y = block_paddle_y - block_ball_height;
+        s.ball_vx = 0; s.ball_vy = 1; CHECK(a.step(0, false));
+        a.step(0, true);
+        s.bricks.fill(false); s.bricks[4 * block_columns] = true; s.bricks[block_columns - 1] = true;
+        s.ball_x = block_bank_left; s.ball_y = block_bank_top + 4 * block_row_pitch + block_brick_height;
+        s.ball_vx = 0; s.ball_vy = -2; a.step(0, false);
+        CHECK(!s.bricks[4 * block_columns] && s.ball_vy == 2);
+        BlockKuzushi b = a;
+        for (int i = 0; i < 8; ++i) {
+            a.step(0, i == 0); b.step(0, false);
+            CHECK(a.state().ball_x == b.state().ball_x && a.state().ball_y == b.state().ball_y);
+            CHECK(a.state().ball_vx == b.state().ball_vx && a.state().ball_vy == b.state().ball_vy);
+        }
+    }
+    // Higher brick bands progressively increase speed; loss resets it.
+    {
+        BlockKuzushi match; match.step(0, true);
+        auto& s = const_cast<BlockKuzushiState&>(match.state());
+        s.ball_x = s.paddle_x + 9; s.ball_y = block_paddle_y - block_ball_height;
+        s.ball_vx = 0; s.ball_vy = 1; CHECK(match.step(0, false));
+        for (int row : {4, 2, 0, 4}) {
+            s.bricks.fill(false); s.bricks[row * block_columns] = true; s.bricks[block_columns - 1] = true;
+            s.ball_x = block_bank_left; s.ball_y = block_bank_top + row * block_row_pitch + block_brick_height;
+            s.ball_vx = 0; s.ball_vy = -2; match.step(0, false);
+            s.ball_x = 150; s.ball_y = 150; s.ball_vx = 0; s.ball_vy = -2;
+            for (int i = 0; i < 4; ++i) match.step(0, false);
+            CHECK(s.ball_y == (row == 4 && s.score == 2 ? 142 : row == 2 ? 138 : 134));
+        }
+        s.ball_x = 100; s.ball_y = block_field_height - 1; s.ball_vx = 0; s.ball_vy = 2;
+        match.step(0, false); CHECK(s.serving); match.step(0, true);
+        s.ball_x = 150; s.ball_y = 150; s.ball_vx = 0; s.ball_vy = -2;
+        for (int i = 0; i < 4; ++i) match.step(0, false);
+        CHECK(s.ball_y == 142);
+    }
+
+    // Analog movement accumulates fractions, stops on release, and respects both limits.
+    for (int sign : {-1, 1}) {
+        BlockKuzushi analog;
+        const int start = analog.state().paddle_x;
+        for (int i = 0; i < 10; ++i) analog.step(-sign, false, false, sign * 8192);
+        CHECK(analog.state().paddle_x == start);
+        analog.step(-sign, false, false, sign * 32767);
+        CHECK(analog.state().paddle_x == start + sign * 3);
+        analog.prepare();
+        for (int i = 0; i < 10; ++i) analog.step(0, false, false, sign * 12288);
+        CHECK(analog.state().paddle_x == start + sign * 5);
+        CHECK(analog.state().ball_x == analog.state().paddle_x + 9);
+        analog.step(0, false); const int released = analog.state().paddle_x;
+        for (int i = 0; i < 10; ++i) analog.step(0, false);
+        CHECK(analog.state().paddle_x == released);
+        for (int i = 0; i < 200; ++i) analog.step(0, false, false, sign * 32767);
+        CHECK(analog.state().paddle_x == (sign < 0 ? block_paddle_min_x : block_paddle_max_x));
+        analog.step(0, false, false, -sign * 32767);
+        CHECK(analog.state().paddle_x == (sign < 0 ? block_paddle_min_x + 3 : block_paddle_max_x - 3));
+        analog.prepare(); analog.step(0, false, false, sign * 12288);
+        analog.reset_input(); analog.step(0, false, false, sign * 12288);
+        CHECK(analog.state().paddle_x == start);
+        analog.prepare(); analog.step(0, false, false, sign * 12288);
+        analog.prepare(); analog.step(0, false, false, sign * 12288);
+        CHECK(analog.state().paddle_x == start);
+    }
+    // Starting at either limit does not steer the opening serve.
+    for (int direction : {-1, 1}) {
+        BlockKuzushi match;
+        for (int i = 0; i < 200; ++i) match.step(direction, false);
+        match.step(0, true);
+        CHECK(match.state().ball_x == 280 && match.state().ball_y == 19 && match.state().ball_vx == -2);
+    }
+    // Both extreme paddles return a ball at the wall, but not one beyond their inner edge.
+    for (int direction : {-1, 1}) {
+        BlockKuzushi match;
+        for (int i = 0; i < 200; ++i) match.step(direction, false);
+        match.step(0, true);
+        auto& s = const_cast<BlockKuzushiState&>(match.state());
+        s.ball_x = direction < 0 ? block_field_left : block_field_left + block_field_width - block_ball_width;
+        s.ball_y = block_paddle_y - block_ball_height;
+        match.step(0, false); // End the special opening flight.
+        CHECK(s.paddle_x == (direction < 0 ? block_paddle_min_x : block_paddle_max_x));
+        for (bool hit : {true, false}) {
+            s.ball_x = direction < 0 ? (hit ? block_field_left : block_field_left + 3)
+                                     : (hit ? block_field_left + block_field_width - block_ball_width
+                                            : block_paddle_max_x - block_ball_width);
+            s.ball_y = block_paddle_y - block_ball_height;
+            s.ball_vx = 0; s.ball_vy = 1; s.serving = false; s.finished = false;
+            CHECK(match.step(0, false) == hit);
+            CHECK(s.ball_vy == (hit ? -1 : 1));
+            CHECK(!match.step(0, false));
+        }
+    }
     // The opening crosses the intact bank, bounces at the left wall, then travels down-right.
     {
         BlockKuzushi opening;
-        opening.step(0, true);
+        CHECK(!opening.step(0, true));
         CHECK(opening.state().ball_x == 280 && opening.state().ball_y == 19);
         while (opening.state().ball_vx < 0) {
-            opening.step(0, false);
+            CHECK(!opening.step(0, false));
             CHECK(opening.state().score == 0);
             for (bool brick : opening.state().bricks) CHECK(brick);
         }
@@ -52,7 +181,7 @@ int main() {
         // A later ascent can hit the same bank normally.
         s.ball_x = block_bank_left; s.ball_y = block_bank_top + (block_rows - 1) * block_row_pitch + block_brick_height;
         s.ball_vx = 0; s.ball_vy = -1;
-        opening.step(0, false);
+        CHECK(!opening.step(0, false));
         CHECK(s.score == 2 && !s.bricks[(block_rows - 1) * block_columns] && s.ball_vy > 0);
         s.ball_x = block_field_left; s.ball_y = block_field_height - 1; s.ball_vy = 1;
         opening.step(0, false);
@@ -215,6 +344,37 @@ int main() {
         CHECK(state.serving && !state.finished && state.balls_remaining == 0);
     }
 
+    // A faster ball moving past either brick corner must not hit after leaving its height.
+    for (int direction : {-1, 1}) {
+        BlockKuzushi match;
+        auto& collision = const_cast<BlockKuzushiState&>(match.state());
+        collision.serving = false;
+        collision.bricks.fill(false);
+        collision.bricks[0] = true;
+        collision.bricks[4 * block_columns + 4] = true;
+        collision.ball_x = block_bank_left;
+        collision.ball_y = block_bank_top + block_brick_height;
+        collision.ball_vx = 0; collision.ball_vy = -1;
+        match.step(0, false);
+        CHECK(collision.score == 8);
+        const int left = block_bank_left + 4 * block_brick_pitch;
+        const int start_x = direction > 0 ? left - block_ball_width - 1 : left + block_brick_width + 1;
+        collision.ball_x = start_x;
+        collision.ball_y = block_bank_top + 4 * block_row_pitch + block_brick_height - 1;
+        collision.ball_vx = direction; collision.ball_vy = 2;
+        match.step(0, false);
+        CHECK(collision.bricks[4 * block_columns + 4] && collision.score == 8);
+        CHECK(collision.ball_x == start_x + 2 * direction && collision.ball_vx == direction);
+        CHECK(collision.ball_y == block_bank_top + 4 * block_row_pitch + block_brick_height + 3);
+        // Approaching the same side while vertically overlapping still breaks it.
+        collision.ball_x = start_x;
+        collision.ball_y = block_bank_top + 4 * block_row_pitch;
+        collision.ball_vx = direction; collision.ball_vy = 2;
+        match.step(0, false);
+        CHECK(!collision.bricks[4 * block_columns + 4] && collision.score == 10);
+        CHECK(collision.ball_vx == -direction);
+    }
+
     // Check every ball position against every individual brick, including both edges and gaps.
     for (int row = 0; row < 6; ++row) for (int col = 0; col < 14; ++col) {
         for (int x = 32; x <= 288 - block_ball_width; ++x) {
@@ -248,6 +408,18 @@ int main() {
         const bool hit = x >= 143 && x <= 171;
         CHECK(collision.ball_vy == (hit ? -1 : 1));
     }
+    // Both inner contact regions, not just the edges, send the ball outward.
+    for (int offset : {-10, -4, -1, 0, 1, 4, 10}) {
+        game.reset();
+        auto& collision = const_cast<BlockKuzushiState&>(game.state());
+        collision.serving = false;
+        collision.ball_x = collision.paddle_x + block_paddle_width / 2 + offset - block_ball_width / 2;
+        collision.ball_y = block_paddle_y - block_ball_height;
+        collision.ball_vx = 0;
+        collision.ball_vy = 1;
+        CHECK(game.step(0, false));
+        CHECK(collision.ball_vx == (offset < 0 ? -1 : 1));
+    }
     game.reset();
 
     // Isolate collision boundaries and the final brick without relying on timing.
@@ -264,7 +436,7 @@ int main() {
     game.step(0, false);
     CHECK(!s.bricks[0] && s.score == 8 && s.ball_vy == 2);
     s.ball_x = s.paddle_x + 1; s.ball_y = block_paddle_y - block_ball_height;
-    s.ball_vx = 1; s.ball_vy = 2;
+    s.ball_vx = 0; s.ball_vy = 2;
     game.step(0, false);
     CHECK(s.ball_vy == -2 && s.ball_vx == -1);
     s.balls_remaining = 0; s.ball_y = block_field_height - 1; s.ball_vy = 2;

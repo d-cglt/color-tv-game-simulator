@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(ColorTVGameSimulator VERSION 0.2.2 LANGUAGES CXX)
+project(ColorTVGameSimulator VERSION 0.2.3 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -43,6 +43,9 @@ if(BUILD_TESTING)
       "$<TARGET_FILE:generate_selectors>" "${CMAKE_CURRENT_SOURCE_DIR}"
       "${CMAKE_CURRENT_BINARY_DIR}")
   endif()
+  add_executable(sensitivity_tests tests/sensitivity_tests.cpp)
+  target_link_libraries(sensitivity_tests PRIVATE tennis_b)
+  add_test(NAME sensitivity_tests COMMAND sensitivity_tests)
   add_executable(score_digits_tests tests/score_digits_tests.cpp)
   target_include_directories(score_digits_tests PRIVATE src)
   add_test(NAME score_digits_tests COMMAND score_digits_tests)

@@ -14,6 +14,7 @@
 #include "racing.h"
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <array>
 #include <cstdint>
 #include <cstring>
@@ -426,7 +427,7 @@ void retro_deinit() {
 unsigned retro_api_version() { return RETRO_API_VERSION; }
 void retro_get_system_info(retro_system_info* info) { *info = {"Color TV-Game Simulator", CORE_VERSION, "ctg", false, false}; }
 void retro_get_system_av_info(retro_system_av_info* info) { *info = {{width, height, width, height, 4.0f / 3.0f}, {60.0, 48000.0}}; }
-void retro_set_controller_port_device(unsigned port, unsigned device) { if (port < rumble_frames.size()) { stop_rumble(port); controls.set_device(port, device); tennis.reset_input(port); shooting.reset_input(port); } }
+void retro_set_controller_port_device(unsigned port, unsigned device) { if (port < rumble_frames.size()) { stop_rumble(port); controls.set_device(port, device); controls.reset_racing(port); tennis.reset_input(port); shooting.reset_input(port); racing.reset_input(port); if (port == 0) block.reset_input(); } }
 void retro_reset() {
     test_menu = false;
     stop_rumble();
@@ -444,6 +445,15 @@ void retro_reset() {
     audio_engine.clear_game_tone();
 }
 void retro_run() {
+    const auto sensitivity = [](const char* key) {
+        retro_variable variable{key, nullptr};
+        if (!environment || !environment(RETRO_ENVIRONMENT_GET_VARIABLE, &variable) || !variable.value) return 100;
+        char* end = nullptr;
+        const long value = std::strtol(variable.value, &end, 10);
+        return end != variable.value && end[0] == '%' && end[1] == '\0' && value >= 25 && value <= 400 && value % 5 == 0 ? static_cast<int>(value) : 100;
+    };
+    const int analog_sensitivity = sensitivity("colortvgame_analog_sensitivity");
+    const int digital_sensitivity = sensitivity("colortvgame_dpad_sensitivity");
     retro_variable original_option{"colortvgame_original_features", nullptr};
     const bool original = environment && environment(RETRO_ENVIRONMENT_GET_VARIABLE, &original_option) &&
                           original_option.value && std::strcmp(original_option.value, "On") == 0;
@@ -620,7 +630,8 @@ void retro_run() {
             if (pressed & ((1u << RETRO_DEVICE_ID_JOYPAD_START) | (1u << 31))) { paused = true; pause_choice = 0; }
             else if (content_id == 16) {
                 const auto before = block.state();
-                block.step(controls.block_direction(), pressed & ((1u << RETRO_DEVICE_ID_JOYPAD_A) | (1u << RETRO_DEVICE_ID_JOYPAD_Y)), test_infinite_lives);
+                if (block.step(controls.block_direction(), pressed & ((1u << RETRO_DEVICE_ID_JOYPAD_A) | (1u << RETRO_DEVICE_ID_JOYPAD_Y)), test_infinite_lives, controls.block_axis(), analog_sensitivity, digital_sensitivity))
+                    pulse_rumble(0);
                 unsigned events = 0;
                 if (block.state().score != before.score) events |= ctg::sound_paddle;
                 else if ((!before.serving && block.state().serving) || (!before.finished && block.state().finished)) events |= ctg::sound_point;
@@ -632,7 +643,9 @@ void retro_run() {
                 const bool both_gears = steering.select_high_speed && steering.select_low_speed;
                 steering.select_high_speed = !both_gears && steering.select_high_speed && (pressed & (1u << RETRO_DEVICE_ID_JOYPAD_R2));
                 steering.select_low_speed = !both_gears && steering.select_low_speed && (pressed & (1u << RETRO_DEVICE_ID_JOYPAD_L2));
-                const auto steering2 = controls.racing_input(false, 1);
+                auto steering2 = controls.racing_input(false, 1);
+                steering.analog_sensitivity = steering2.analog_sensitivity = analog_sensitivity;
+                steering.digital_sensitivity = steering2.digital_sensitivity = digital_sensitivity;
                 const unsigned previous_score = racing.state().score;
                 const unsigned previous_score2 = racing.state().score2;
                 const unsigned previous_collisions = racing.state().collisions;
@@ -662,7 +675,7 @@ void retro_run() {
                     const int direction = controls.shooting_direction(0);
                     const int target_direction = controls.shooting_direction(1);
                     unsigned events = shooting.step(direction, pressed & ((1u << RETRO_DEVICE_ID_JOYPAD_A) | (1u << RETRO_DEVICE_ID_JOYPAD_Y)), target_direction, effective_target() != 0, true,
-                                                                        {controls.paddle_axis(0, true), controls.paddle_axis(1, true)});
+                                                                        {controls.paddle_axis(0, true), controls.paddle_axis(1, true)}, analog_sensitivity, digital_sensitivity);
                     if (events & ctg::event_player1_shot) pulse_rumble(0);
                     if (events & ctg::sound_paddle) resolve_shooting_settings();
                     events &= sound_mask;
@@ -681,7 +694,7 @@ void retro_run() {
                     }
                     const ctg::TennisState before = tennis.state();
                     unsigned events = tennis.step({directions[0], directions[1], {true, original_features || !opponent_modes[content_id]},
-                                                                       {controls.paddle_axis(0), controls.paddle_axis(1)}});
+                                                                       {controls.paddle_axis(0), controls.paddle_axis(1)}, analog_sensitivity, digital_sensitivity});
                     rally_difficulty.advance(before, events & sound_mask);
                     if (events & ctg::event_player1_hit) pulse_rumble(0);
                     if ((original_features || !opponent_modes[content_id]) && (events & ctg::event_player2_hit)) pulse_rumble(1);

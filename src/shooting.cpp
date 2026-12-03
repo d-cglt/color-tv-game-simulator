@@ -18,24 +18,26 @@ void Shooting::set_options(bool high_speed, std::array<bool, 2> small_paddle) {
     state_.target_y = target_position_ / 4;
 }
 
-unsigned Shooting::step(int direction, bool fire, int target_direction, bool automatic_target, bool human_shooter, std::array<int, 2> analog) {
+unsigned Shooting::step(int direction, bool fire, int target_direction, bool automatic_target, bool human_shooter, std::array<int, 2> analog, int analog_sensitivity, int digital_sensitivity) {
     if (state_.finished) return sound_none;
     int shooter_movement;
-    if (human_shooter && analog[0]) shooter_movement = analog_motion(analog[0], 6, analog_remainder_[0]);
-    else { analog_remainder_[0] = 0; shooter_movement = std::clamp(direction, -1, 1) * (human_shooter ? 6 : 3); }
+    if (human_shooter && analog[0]) { digital_remainder_[0] = 0; shooter_movement = analog_motion(analog[0], 6, analog_remainder_[0], analog_sensitivity); }
+    else { analog_remainder_[0] = 0; shooter_movement = human_shooter ? digital_motion(direction, 6, digital_sensitivity, digital_remainder_[0]) : std::clamp(direction, -1, 1) * 3; }
     state_.shooter_y += shooter_movement;
     clamp_shooter();
     const int half_height = paddle_height(0) / 2;
     if ((state_.shooter_y == 24 - half_height && analog[0] < 0) ||
         (state_.shooter_y == 216 + half_height && analog[0] > 0)) analog_remainder_[0] = 0;
+    const int previous_target_position = target_position_;
     const int min_position = target_min_y() * 4;
     const int range = (target_max_y() - target_min_y() + 1) * 4;
     int movement;
-    if (!automatic_target && analog[1]) movement = analog_motion(analog[1], 24, analog_remainder_[1]);
+    if (!automatic_target && analog[1]) { digital_remainder_[1] = 0; movement = analog_motion(analog[1], 24, analog_remainder_[1], analog_sensitivity); }
     else {
         analog_remainder_[1] = 0;
         movement = automatic_target ? static_cast<int>(target_speed_ % static_cast<unsigned>(range)) * target_direction_
-                                    : std::clamp(target_direction, -1, 1) * 24;
+                                    : digital_motion(target_direction, 24, digital_sensitivity, digital_remainder_[1]);
+        if (automatic_target) digital_remainder_[1] = 0;
     }
     if (automatic_target && target_bounce_) {
         const int span = range - 1;
@@ -68,8 +70,16 @@ unsigned Shooting::step(int direction, bool fire, int target_direction, bool aut
     if (state_.flying) {
         shot_position_ += high_speed_ ? 24 : 12;
         state_.shot_x = shot_position_ / 4;
-        if (!state_.hit && state_.shot_x + 7 > 265 && state_.shot_x < 273 &&
-            state_.shot_y + 2 > target_top() && state_.shot_y - 2 < target_top() + paddle_height(1)) {
+        bool target_overlap = state_.shot_y + 2 > target_top() && state_.shot_y - 2 < target_top() + paddle_height(1);
+        if (!automatic_target && (analog[1] ? analog_sensitivity : digital_sensitivity) > 100) {
+            const int direction_step = (movement > 0) - (movement < 0);
+            for (int offset = 0; offset != movement && !target_overlap; offset += direction_step) {
+                const int position = (previous_target_position - min_position + offset + range) % range + min_position;
+                const int top = position / 4 + (33 - paddle_height(1)) / 2;
+                target_overlap = state_.shot_y + 2 > top && state_.shot_y - 2 < top + paddle_height(1);
+            }
+        }
+        if (!state_.hit && state_.shot_x + 7 > 265 && state_.shot_x < 273 && target_overlap) {
             state_.hit = true;
             if (state_.hits < std::numeric_limits<unsigned>::max()) ++state_.hits;
             events |= sound_paddle;
